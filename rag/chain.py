@@ -7,6 +7,7 @@ chain.py — RAG chain (LangChain v1 LCEL)
 from __future__ import annotations
 
 import logging
+import os
 import re
 import time
 import unicodedata
@@ -33,6 +34,23 @@ from .memory import SessionStore, SessionMemory
 from .logger import new_request_id, log_chat, log_error
 
 logger = logging.getLogger(__name__)
+
+_NO_TITLE = "ไม่ระบุหัวข้อ"
+
+
+def _best_title(meta: dict, fallback: str = "") -> str:
+    """เลือก title ที่ดีที่สุด: section_heading → title (ถ้าไม่ใช่ ไม่ระบุหัวข้อ) → doc_title → fallback"""
+    sh = (meta.get("section_heading") or "").strip()
+    if sh:
+        return sh
+    t = (meta.get("title") or "").strip()
+    if t and t != _NO_TITLE:
+        return t
+    dt = (meta.get("doc_title") or "").strip()
+    if dt:
+        return dt
+    return fallback
+
 
 # ─── System Prompt ────────────────────────────────────────────────────────────
 
@@ -169,7 +187,7 @@ def _format_context(results: list[dict[str, Any]]) -> str:
     parts = []
     for i, r in enumerate(results, 1):
         meta = r.get("metadata", {})
-        title = meta.get("title") or r.get("chunk_id", "")
+        title = _best_title(meta, r.get("chunk_id", ""))
         src   = meta.get("source_file", "")
         pages = meta.get("page_range", "")
         header = f"[{i}] {title}"
@@ -280,12 +298,14 @@ def run_chat(
         for r in source_records:
             meta = r.get("metadata", {})
             sf   = meta.get("source_file", "")
-            doc  = meta.get("doc_title") or meta.get("title", r.get("chunk_id", ""))
+            # ใช้ชื่อไฟล์ (basename ไม่มีนามสกุล) เป็น label ใน ref
+            _basename = os.path.splitext(os.path.basename(sf))[0].strip()
+            doc  = _basename or meta.get("doc_title") or _best_title(meta, r.get("chunk_id", ""))
             pg   = meta.get("page_range", "")
 
             sources.append({
                 "chunk_id":     r.get("chunk_id", ""),
-                "title":        meta.get("title", r.get("chunk_id", "")),
+                "title":        _best_title(meta, r.get("chunk_id", "")),
                 "source_file":  sf,
                 "page_range":   pg,
                 "rerank_score": round(r.get("rerank_score", 0.0), 4),
