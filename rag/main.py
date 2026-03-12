@@ -1,0 +1,266 @@
+"""
+main.py — FastAPI RAG API สำหรับ ThaiSook
+
+Endpoints:
+  POST /chat                    — RAG chat (multi-turn, session memory)
+  POST /search                  — Hybrid search อย่างเดียว (ไม่ผ่าน LLM)
+  GET  /sessions/{session_id}   — ดู chat history ของ session
+  DELETE /sessions/{session_id} — ล้าง memory ของ session
+  GET  /health                  — health check + stats
+"""
+from __future__ import annotations
+
+import logging
+import time
+from contextlib import asynccontextmanager
+from typing import Any
+
+from fastapi import FastAPI, HTTPException, status
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
+
+from .chain import run_chat
+from .memory import session_store
+from .retriever import get_index, hybrid_search
+from .config import (
+    TOP_K_DENSE, TOP_K_SPARSE, TOP_K_RRF, TOP_K_FINAL, RERANK_THRESHOLD
+)
+from .logger import new_request_id, log_search, log_error
+
+# ─── Logging ─────────────────────────────────────────────────────────────────
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
+)
+logger = logging.getLogger(__name__)
+
+# ─── Lifespan: preload index + models at startup ──────────────────────────────
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    logger.info("🚀 ThaiSook RAG API กำลัง startup...")
+    # Preload vectors index (lazy load ครั้งแรก)
+    idx = get_index()
+    logger.info(f"✅ Index พร้อมแล้ว — {idx.size} records")
+    yield
+    logger.info("👋 ThaiSook RAG API shutdown")
+
+
+# ─── App ─────────────────────────────────────────────────────────────────────
+
+app = FastAPI(
+    title="ThaiSook RAG API",
+    description="Hybrid RAG (BGE-M3 + BM25 + RRF + BGE-Reranker) สำหรับสิทธิประโยชน์ผู้สูงอายุ",
+    version="1.0.0",
+    lifespan=lifespan,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# ─── Schemas ─────────────────────────────────────────────────────────────────
+
+class ChatRequest(BaseModel):
+    session_id: str = Field(..., description="Session ID สำหรับ multi-turn memory")
+    query: str      = Field(..., min_length=1, description="คำถามหรือข้อความจากผู้ใช้")
+
+class SourceDoc(BaseModel):
+    chunk_id: str
+    title: str
+    source_file: str
+    page_range: str
+    rerank_score: float
+
+class ChatResponse(BaseModel):
+    session_id: str
+    answer: str
+    sources: list[SourceDoc]
+    elapsed_ms: float
+
+class SearchRequest(BaseModel):
+    query: str = Field(..., min_length=1)
+    top_k_dense:  int   = Field(TOP_K_DENSE,  ge=1, le=50)
+    top_k_sparse: int   = Field(TOP_K_SPARSE, ge=1, le=50)
+    top_k_rrf:    int   = Field(TOP_K_RRF,    ge=1, le=30)
+    top_k_final:  int   = Field(TOP_K_FINAL,  ge=1, le=20)
+    threshold:    float = Field(RERANK_THRESHOLD, ge=0.0, le=1.0)
+
+class SearchResultItem(BaseModel):
+    chunk_id: str
+    title: str
+    source_file: str
+    page_range: str
+    rerank_score: float
+    text: str
+
+class SearchResponse(BaseModel):
+    query: str
+    results: list[SearchResultItem]
+    total: int
+    elapsed_ms: float
+
+class MessageItem(BaseModel):
+    role: str
+    content: str
+
+class SessionHistoryResponse(BaseModel):
+    session_id: str
+    message_count: int
+    messages: list[MessageItem]
+
+class HealthResponse(BaseModel):
+    status: str
+    index_size: int
+    active_sessions: int
+    version: str
+
+
+# ─── Endpoints ───────────────────────────────────────────────────────────────
+
+@app.post(
+    "/chat",
+    response_model=ChatResponse,
+    summary="RAG Chat (multi-turn)",
+    description="""
+ส่ง `session_id` และ `query` เพื่อสนทนากับระบบ RAG
+
+- Memory เก็บ in-memory สูงสุด **5,000 tokens** ต่อ session
+- Retrieval: dense(20) + sparse(20) → RRF(10) → rerank → top 5
+- ตอบกลับเป็น **ภาษาไทย** พร้อม source documents
+""",
+    tags=["Chat"],
+)
+async def chat(req: ChatRequest) -> ChatResponse:
+    t0 = time.perf_counter()
+    try:
+        result = run_chat(
+            session_store=session_store,
+            session_id=req.session_id,
+            query=req.query,
+        )
+    except Exception as e:
+        logger.exception(f"❌ /chat error: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"เกิดข้อผิดพลาด: {str(e)}",
+        )
+    elapsed = (time.perf_counter() - t0) * 1000
+    return ChatResponse(
+        session_id=result["session_id"],
+        answer=result["answer"],
+        sources=[SourceDoc(**s) for s in result["sources"]],
+        elapsed_ms=round(elapsed, 2),
+    )
+
+
+@app.post(
+    "/search",
+    response_model=SearchResponse,
+    summary="Hybrid Search (ไม่ผ่าน LLM)",
+    description="ค้นหาด้วย hybrid retrieval + reranker แต่ไม่ส่งต่อ LLM — ใช้สำหรับ debug หรือ inspection",
+    tags=["Search"],
+)
+async def search(req: SearchRequest) -> SearchResponse:
+    request_id = new_request_id()
+    t0 = time.perf_counter()
+    try:
+        results, retrieval_stats = hybrid_search(
+            query=req.query,
+            top_k_dense=req.top_k_dense,
+            top_k_sparse=req.top_k_sparse,
+            top_k_rrf=req.top_k_rrf,
+            top_k_final=req.top_k_final,
+            rerank_threshold=req.threshold,
+        )
+    except Exception as e:
+        elapsed = (time.perf_counter() - t0) * 1000
+        log_error(request_id=request_id, endpoint="/search", query=req.query, error=str(e))
+        logger.exception(f"❌ /search error: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=str(e),
+        )
+    elapsed = (time.perf_counter() - t0) * 1000
+    items = [
+        SearchResultItem(
+            chunk_id=r.get("chunk_id", ""),
+            title=r.get("metadata", {}).get("title", r.get("chunk_id", "")),
+            source_file=r.get("metadata", {}).get("source_file", ""),
+            page_range=r.get("metadata", {}).get("page_range", ""),
+            rerank_score=round(r.get("rerank_score", 0.0), 4),
+            text=r.get("text", ""),
+        )
+        for r in results
+    ]
+    log_search(
+        request_id=request_id,
+        query=req.query,
+        results=[
+            {
+                "chunk_id":     it.chunk_id,
+                "title":        it.title,
+                "source_file":  it.source_file,
+                "page_range":   it.page_range,
+                "rerank_score": it.rerank_score,
+            }
+            for it in items
+        ],
+        retrieval_stats=retrieval_stats,
+        timing={"total_ms": round(elapsed, 1)},
+    )
+    return SearchResponse(
+        query=req.query,
+        results=items,
+        total=len(items),
+        elapsed_ms=round(elapsed, 2),
+    )
+
+
+@app.get(
+    "/sessions/{session_id}",
+    response_model=SessionHistoryResponse,
+    summary="ดู Chat History",
+    tags=["Sessions"],
+)
+async def get_session(session_id: str) -> SessionHistoryResponse:
+    history = session_store.get_history(session_id)
+    if history is None:
+        raise HTTPException(status_code=404, detail=f"ไม่พบ session: {session_id}")
+    return SessionHistoryResponse(
+        session_id=session_id,
+        message_count=len(history),
+        messages=[MessageItem(**m) for m in history],
+    )
+
+
+@app.delete(
+    "/sessions/{session_id}",
+    summary="ล้าง Memory ของ Session",
+    tags=["Sessions"],
+)
+async def delete_session(session_id: str) -> dict[str, Any]:
+    deleted = session_store.delete(session_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail=f"ไม่พบ session: {session_id}")
+    return {"message": f"ลบ session '{session_id}' เรียบร้อยแล้ว"}
+
+
+@app.get(
+    "/health",
+    response_model=HealthResponse,
+    summary="Health Check",
+    tags=["System"],
+)
+async def health() -> HealthResponse:
+    idx = get_index()
+    return HealthResponse(
+        status="ok",
+        index_size=idx.size,
+        active_sessions=len(session_store.list_sessions()),
+        version="1.0.0",
+    )

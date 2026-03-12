@@ -1,0 +1,41 @@
+"""
+config.py — อ่านค่า config จาก .env (หรือ environment variables)
+"""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+# โหลด .env จากโฟลเดอร์เดียวกับไฟล์นี้
+_env_path = Path(__file__).parent / ".env"
+load_dotenv(_env_path)
+
+
+def _get(key: str, default: str) -> str:
+    return os.environ.get(key, default)
+
+
+# ─── LLM ────────────────────────────────────────────────────────────────────
+LLM_MODEL: str          = _get("LLM_MODEL",          "ptm-oss-120b")
+LLM_BINDING_HOST: str   = _get("LLM_BINDING_HOST",   "https://tokenmind.abdul.in.th/v1")
+LLM_BINDING_API_KEY: str= _get("LLM_BINDING_API_KEY","")
+LLM_TEMPERATURE: float  = float(_get("LLM_TEMPERATURE", "0.1"))
+LLM_MAX_TOKENS: int     = int(_get("LLM_MAX_TOKENS",    "2048"))
+
+# ─── Retrieval ───────────────────────────────────────────────────────────────
+VECTORS_FILE: Path      = Path(__file__).parent / _get("VECTORS_FILE", "../vectors.jsonl")
+TOP_K_DENSE: int        = int(_get("TOP_K_DENSE",  "20"))
+TOP_K_SPARSE: int       = int(_get("TOP_K_SPARSE", "20"))
+TOP_K_RRF: int          = int(_get("TOP_K_RRF",    "10"))
+TOP_K_FINAL: int        = int(_get("TOP_K_FINAL",  "5"))
+RRF_K: int              = int(_get("RRF_K",        "60"))
+RERANK_THRESHOLD: float = float(_get("RERANK_THRESHOLD", "0.3"))
+
+# ─── Models ──────────────────────────────────────────────────────────────────
+RERANKER_MODEL: str     = _get("RERANKER_MODEL", "BAAI/bge-reranker-v2-m3")
+EMBED_MODEL: str        = _get("EMBED_MODEL",    "BAAI/bge-m3")
+
+# ─── Memory ──────────────────────────────────────────────────────────────────
+MEMORY_MAX_TOKEN: int   = int(_get("MEMORY_MAX_TOKEN", "5000"))
