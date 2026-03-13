@@ -1,0 +1,2 @@
+Host,Type,Value,TTL,Priority,Proxied
+api,CNAME,3ed84144-8cfc-4d95-b1f2-1d03557cd634.cfargotunnel.com,300,,false

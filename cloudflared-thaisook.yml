@@ -1,0 +1,8 @@
+tunnel: 3ed84144-8cfc-4d95-b1f2-1d03557cd634
+credentials-file: /home/search/.cloudflared/3ed84144-8cfc-4d95-b1f2-1d03557cd634.json
+protocol: http2
+
+ingress:
+  - hostname: api.sookjai.com
+    service: http://localhost:10232
+  - service: http_status:404

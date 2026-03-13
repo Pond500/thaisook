@@ -13,7 +13,9 @@ NGROK_LOG="/tmp/ngrok_rag.log"
 PID_DIR="/tmp/thaisook"
 RAG_PID="$PID_DIR/rag.pid"
 NGROK_PID="$PID_DIR/ngrok.pid"
-NGROK_API="http://localhost:4040/api/tunnels"
+NGROK_DOMAIN="mutual-horribly-dinosaur.ngrok-free.app"
+NGROK_URL="https://$NGROK_DOMAIN"
+NGROK_AUTHTOKEN="2wi7ftb7aMuPcGrZeuY7IghpDDk_6uyQzP154LsjqjLKPcBeg"
 
 # ── สี ───────────────────────────────────────────────────────
 GREEN='\033[0;32m'; YELLOW='\033[1;33m'; RED='\033[0;31m'; NC='\033[0m'
@@ -63,30 +65,28 @@ start_rag() {
 
 # ── เริ่ม ngrok ───────────────────────────────────────────────
 start_ngrok() {
-    info "กำลังเริ่ม ngrok tunnel (port $PORT)..."
-    nohup ngrok http "$PORT" --log=stdout \
+    info "ตั้งค่า ngrok authtoken..."
+    ngrok config add-authtoken "$NGROK_AUTHTOKEN" >/dev/null 2>&1 || true
+
+    info "กำลังเริ่ม ngrok tunnel → $NGROK_URL ..."
+    nohup ngrok http "$PORT" --url="$NGROK_DOMAIN" --log=stdout \
         > "$NGROK_LOG" 2>&1 &
     echo $! > "$NGROK_PID"
     info "ngrok PID: $(cat "$NGROK_PID")  |  log: $NGROK_LOG"
 
-    # รอ tunnel URL
     echo -n "   รอ tunnel พร้อม"
     for i in $(seq 1 20); do
         sleep 1
         echo -n "."
-        TUNNEL_URL=$(curl -sf "$NGROK_API" 2>/dev/null \
-            | python3 -c "import sys,json; t=json.load(sys.stdin)['tunnels']; \
-              urls=[x['public_url'] for x in t if x['public_url'].startswith('https')]; \
-              print(urls[0] if urls else '')" 2>/dev/null || true)
-        if [[ -n "$TUNNEL_URL" ]]; then
+        if curl -skf "$NGROK_URL/health" > /dev/null 2>&1; then
             echo ""
-            info "ngrok tunnel → ${GREEN}${TUNNEL_URL}${NC}"
-            echo "$TUNNEL_URL" > "$PID_DIR/tunnel_url.txt"
+            info "ngrok tunnel พร้อม → ${GREEN}${NGROK_URL}${NC}"
+            echo "$NGROK_URL" > "$PID_DIR/tunnel_url.txt"
             return 0
         fi
     done
     echo ""
-    warn "ngrok tunnel URL ยังไม่พร้อม — ดูได้ที่ http://localhost:4040"
+    warn "ngrok tunnel อาจยังไม่พร้อมทันที — ตรวจ log ที่ $NGROK_LOG"
 }
 
 # ── สรุป ──────────────────────────────────────────────────────
@@ -99,7 +99,6 @@ print_summary() {
     if [[ -f "$PID_DIR/tunnel_url.txt" ]]; then
         echo -e "  Public URL : $(cat "$PID_DIR/tunnel_url.txt")"
     fi
-    echo -e "  ngrok UI   : http://localhost:4040"
     echo -e "  API docs   : http://localhost:$PORT/docs"
     echo -e "  RAG log    : $RAG_LOG"
     echo -e "  JSONL log  : $SCRIPT_DIR/rag/logs/rag_requests.jsonl"
