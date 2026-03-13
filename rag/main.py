@@ -14,16 +14,18 @@ import logging
 import time
 from contextlib import asynccontextmanager
 from typing import Any
+from urllib.parse import quote
 
-from fastapi import FastAPI, HTTPException, status
+from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .chain import run_chat
 from .memory import session_store
 from .retriever import get_index, hybrid_search
 from .config import (
-    TOP_K_DENSE, TOP_K_SPARSE, TOP_K_RRF, TOP_K_FINAL, RERANK_THRESHOLD
+    TOP_K_DENSE, TOP_K_SPARSE, TOP_K_RRF, TOP_K_FINAL, RERANK_THRESHOLD, DATA_DIR
 )
 from .logger import new_request_id, log_search, log_error
 
@@ -63,6 +65,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.mount("/files", StaticFiles(directory=str(DATA_DIR), check_dir=True), name="files")
+
 # ─── Schemas ─────────────────────────────────────────────────────────────────
 
 class ChatRequest(BaseModel):
@@ -73,6 +77,7 @@ class SourceDoc(BaseModel):
     chunk_id: str
     title: str
     source_file: str
+    source_url: str = ""
     page_range: str
     rerank_score: float
 
@@ -94,6 +99,7 @@ class SearchResultItem(BaseModel):
     chunk_id: str
     title: str
     source_file: str
+    source_url: str = ""
     page_range: str
     rerank_score: float
     text: str
@@ -135,13 +141,14 @@ class HealthResponse(BaseModel):
 """,
     tags=["Chat"],
 )
-async def chat(req: ChatRequest) -> ChatResponse:
+async def chat(req: ChatRequest, request: Request) -> ChatResponse:
     t0 = time.perf_counter()
     try:
         result = run_chat(
             session_store=session_store,
             session_id=req.session_id,
             query=req.query,
+            public_base_url=f"{str(request.base_url).rstrip('/')}/files",
         )
     except Exception as e:
         logger.exception(f"❌ /chat error: {e}")
@@ -191,6 +198,10 @@ async def search(req: SearchRequest) -> SearchResponse:
             chunk_id=r.get("chunk_id", ""),
             title=r.get("metadata", {}).get("title", r.get("chunk_id", "")),
             source_file=r.get("metadata", {}).get("source_file", ""),
+            source_url=(
+                f"/files/{quote(r.get('metadata', {}).get('source_file', '').strip().replace('\\\\', '/').lstrip('/'), safe='/')}"
+                if r.get("metadata", {}).get("source_file", "").strip() else ""
+            ),
             page_range=r.get("metadata", {}).get("page_range", ""),
             rerank_score=round(r.get("rerank_score", 0.0), 4),
             text=r.get("text", ""),

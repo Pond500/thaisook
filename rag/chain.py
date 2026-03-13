@@ -11,6 +11,7 @@ import os
 import re
 import time
 import unicodedata
+from urllib.parse import quote
 from typing import Any
 
 from langchain_core.messages import BaseMessage, HumanMessage, AIMessage, SystemMessage
@@ -28,6 +29,7 @@ from .config import (
     LLM_MAX_TOKENS,
     TOP_K_FINAL,
     RERANK_THRESHOLD,
+    PDF_PUBLIC_BASE_URL,
 )
 from .retriever import hybrid_search
 from .memory import SessionStore, SessionMemory
@@ -50,6 +52,14 @@ def _best_title(meta: dict, fallback: str = "") -> str:
     if dt:
         return dt
     return fallback
+
+
+def _build_source_url(source_file: str, public_base_url: str | None = None) -> str:
+    rel = (source_file or "").strip().replace("\\", "/").lstrip("/")
+    if not rel:
+        return ""
+    base = (public_base_url or PDF_PUBLIC_BASE_URL).rstrip("/")
+    return f"{base}/{quote(rel, safe='/')}"
 
 
 # ─── System Prompt ────────────────────────────────────────────────────────────
@@ -206,6 +216,7 @@ def run_chat(
     session_store: SessionStore,
     session_id: str,
     query: str,
+    public_base_url: str | None = None,
 ) -> dict[str, Any]:
     """
     รัน RAG chat สำหรับ session นี้
@@ -298,6 +309,7 @@ def run_chat(
         for r in source_records:
             meta = r.get("metadata", {})
             sf   = meta.get("source_file", "")
+            source_url = _build_source_url(sf, public_base_url=public_base_url)
             # ใช้ชื่อไฟล์ (basename ไม่มีนามสกุล) เป็น label ใน ref
             _basename = os.path.splitext(os.path.basename(sf))[0].strip()
             doc  = _basename or meta.get("doc_title") or _best_title(meta, r.get("chunk_id", ""))
@@ -307,6 +319,7 @@ def run_chat(
                 "chunk_id":     r.get("chunk_id", ""),
                 "title":        _best_title(meta, r.get("chunk_id", "")),
                 "source_file":  sf,
+                "source_url":   source_url,
                 "page_range":   pg,
                 "rerank_score": round(r.get("rerank_score", 0.0), 4),
             })
@@ -317,6 +330,8 @@ def run_chat(
                 label = f"{seen_files[sf]}. {doc}"
                 if pg:
                     label += f" (หน้า {pg})"
+                if source_url:
+                    label += f"\n   ลิงก์เอกสาร: {source_url}"
                 ref_lines.append(label)
 
         if ref_lines:

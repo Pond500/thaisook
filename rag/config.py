@@ -39,3 +39,7 @@ EMBED_MODEL: str        = _get("EMBED_MODEL",    "BAAI/bge-m3")
 
 # ─── Memory ──────────────────────────────────────────────────────────────────
 MEMORY_MAX_TOKEN: int   = int(_get("MEMORY_MAX_TOKEN", "5000"))
+
+# ─── Source document URL ─────────────────────────────────────────────────────
+DATA_DIR: Path          = Path(__file__).parent / _get("DATA_DIR", "../data")
+PDF_PUBLIC_BASE_URL: str= _get("PDF_PUBLIC_BASE_URL", "http://localhost:10232/files")
