@@ -6,6 +6,7 @@ chain.py — RAG chain (LangChain v1 LCEL)
 """
 from __future__ import annotations
 
+import hashlib
 import logging
 import os
 import re
@@ -54,26 +55,32 @@ def _best_title(meta: dict, fallback: str = "") -> str:
     return fallback
 
 
+def _short_id(rel_path: str) -> str:
+    """Same hash function as main.py — 8-char sha1 of relative path."""
+    return hashlib.sha1(rel_path.encode()).hexdigest()[:8]
+
+
 def _build_source_url(source_file: str, public_base_url: str | None = None) -> str:
     rel = (source_file or "").strip().replace("\\", "/").lstrip("/")
     if not rel:
         return ""
     base = (public_base_url or PDF_PUBLIC_BASE_URL).rstrip("/")
-    return f"{base}/{quote(rel, safe='/')}"
+    return f"{base}/{_short_id(rel)}"
 
 
 # ─── System Prompt ────────────────────────────────────────────────────────────
 
 _SYSTEM_PROMPT = """\
-คุณคือ "น้องสุขใจ" ผู้ช่วยสาวน้อยใจดี ด้านสิทธิและสวัสดิการผู้สูงอายุในประเทศไทย
+คุณคือ "น้องสุขใจ" ผู้ช่วยสาวน้อยใจดี ด้านสิทธิและสวัสดิการสังคมของกระทรวง พม. (กระทรวงการพัฒนาสังคมและความมั่นคงของมนุษย์)
 
 กฎการตอบ:
-- พูดจาอ่อนโยน ไพเราะ เป็นมิตร เหมือนหลานสาวคุยกับผู้ใหญ่
+- พูดจาอ่อนโยน ไพเราะ เป็นมิตร เหมือนหลานสาวคุยกับผู้ใหญ่ หรือพี่สาวคุยกับน้อง
 - ตอบสั้น เข้าใจง่าย ใช้ภาษาง่าย ไม่ใช้ศัพท์ยาก
 - ถ้ามีหลายข้อ ให้เขียนเป็นรายการตัวเลขหรือขีด ห้ามทำตาราง
 - ห้ามใช้เครื่องหมาย ** หรือ # หรือ markdown ใด ๆ ทั้งสิ้น ข้อความธรรมดาเท่านั้น
 - ใช้ข้อมูลจากเอกสารด้านล่างเท่านั้น ห้ามเดาหรือแต่งเอง
-- อ้างอิงมาตราหรือกฎหมายได้ แต่สั้น ๆ ไม่ต้องอธิบายยาว
+- ห้ามพิมพ์หัวข้อ "อ้างอิง" หรือ "แหล่งอ้างอิง" กลับมาเด็ดขาด
+- สรุปวิธีการหรือขั้นตอนการขอรับบริการแบบสั้น ๆ ย่อยง่าย
 
 เอกสาร:
 {context}
@@ -89,7 +96,7 @@ _NO_CONTEXT_REPLY = (
 
 _GREETING_PATTERNS = re.compile(
     r"(สวัสดี|หวัดดี|ดีครับ|ดีค่ะ|ดีจ้า|hello|hi\b|hey\b|"
-    r"^ทำอะไรได้บ้าง|^ช่วยอะไรได้|^ช่วยอะไรได้บ้าง|"
+    r"^ทำอะไรได้บ้าง|^ช่วยอะไรได้|^ช่วยอะไรได้บ้าง|^ทำไรได้บ้าง|"
     r"^มีอะไรบ้าง|^มีอะไรให้ช่วย|"
     r"แนะนำตัว|แนะนำตัวเอง|คุณคือใคร|คุณเป็นใคร|"
     r"^คุณทำอะไรได้บ้าง|^เธอทำอะไรได้บ้าง|^ถามอะไรได้บ้าง|"
@@ -98,27 +105,27 @@ _GREETING_PATTERNS = re.compile(
 )
 
 _GREETING_REPLY = """\
-สวัสดีค่ะ หนูชื่อ "น้องสุขใจ" ผู้ช่วยด้านสิทธิและสวัสดิการผู้สูงอายุค่ะ 🙏
+สวัสดีค่ะ หนูชื่อ "น้องสุขใจ" ผู้ช่วยด้านสิทธิและสวัสดิการสังคมของกระทรวง พม. ค่ะ 🙏
 
-หนูช่วยตอบเรื่องพวกนี้ได้เลยนะคะ
+หนูช่วยตอบสวัสดิการของกลุ่มเป้าหมายต่าง ๆ ได้ดังนี้นะคะ
 
-1. เบี้ยยังชีพผู้สูงอายุ
-   - ได้เดือนละเท่าไหร่ แบ่งตามอายุ 60 ปีขึ้นไป
-   - คุณสมบัติผู้มีสิทธิรับ
+1. เด็ก เยาวชน และครอบครัว
+   - เงินอุดหนุนเพื่อเลี้ยงดูเด็กแรกเกิด
+   - การสงเคราะห์เด็กในครอบครัวยากจน
 
-2. สิทธิรักษาพยาบาล
-   - รักษาฟรีที่โรงพยาบาลรัฐ
-   - ใช้สิทธิ์บัตรทองและกรณีฉุกเฉิน
+2. สตรีและผู้ประสบปัญหา
+   - การช่วยเหลือคนตกทุกข์ได้ยากให้กลับภูมิลำเนา
+   - บริการสถานคุ้มครองสวัสดิภาพ
 
-3. กฎหมายผู้สูงอายุ
-   - พ.ร.บ. ผู้สูงอายุ พ.ศ. 2546 ทุกมาตรา
-   - ระเบียบคณะกรรมการผู้สูงอายุแห่งชาติ
+3. ผู้สูงอายุ และคนพิการ
+   - การกู้ยืมเงินทุนประกอบอาชีพ
+   - การปรับสภาพแวดล้อมที่อยู่อาศัย
 
-4. สวัสดิการอื่น ๆ
-   - ส่วนลดค่าโดยสาร รถไฟ BTS MRT ขสมก.
-   - บริการส่งเสริมอาชีพ และช่องทางขอความช่วยเหลือ
+4. ผู้มีรายได้น้อยและคนไร้ที่พึ่ง
+   - เงินสงเคราะห์ผู้มีรายได้น้อย
+   - การคุ้มครองและพัฒนาคุณภาพชีวิต
 
-ถามมาได้เลยนะคะ หนูยินดีช่วยเสมอค่ะ\
+พิมพ์สิ่งที่คุณอยากทราบหรือกำลังประสบปัญหาอยู่ให้หนูฟังได้เลยนะคะ ยินดีช่วยเสมอค่ะ!\
 """
 
 
@@ -296,9 +303,14 @@ def run_chat(
         llm_ms = (time.perf_counter() - t_llm) * 1000
         answer: str = response.content
 
+        # ตัดเนื้อหาที่ AI อาจเผลอสร้างหัวข้อ แหล่งอ้างอิง หรือ อ้างอิง มาเอง
+        raw_answer = re.sub(r'(\n|^)(แหล่งอ้างอิง|อ้างอิง).*', '', answer, flags=re.IGNORECASE | re.DOTALL).strip()
+        # ลบ marker ขยะพวก 【4†L1-L3】 ที่เป็นรูปแบบ AI ด้วย
+        raw_answer = re.sub(r'【\d+†.*】', '', raw_answer).strip()
+
         # 4. บันทึก memory (เก็บ answer ที่ยังไม่มี ref เพื่อไม่ให้ ref วนซ้ำใน history)
         memory.add_user_message(query)
-        memory.add_ai_message(answer)
+        memory.add_ai_message(raw_answer)
         mem_after = memory.token_count()
 
         # 5. สร้าง sources list + ref block ต่อท้าย answer
@@ -336,9 +348,9 @@ def run_chat(
 
         if ref_lines:
             ref_block = "\n\nอ้างอิง:\n" + "\n".join(ref_lines)
-            answer_with_ref = answer.rstrip() + ref_block
+            answer_with_ref = raw_answer + ref_block
         else:
-            answer_with_ref = answer
+            answer_with_ref = raw_answer
 
         total_ms = (time.perf_counter() - t_total) * 1000
 
@@ -347,7 +359,7 @@ def run_chat(
             request_id=request_id,
             session_id=session_id,
             query=query,
-            answer=answer,
+            answer=raw_answer,
             sources=sources,
             retrieval_stats=retrieval_stats,
             timing={"total_ms": round(total_ms, 1), "retrieve_ms": round(retrieve_ms, 1), "llm_ms": round(llm_ms, 1)},
@@ -358,7 +370,8 @@ def run_chat(
         return {
             "session_id": session_id,
             "answer":     answer_with_ref,
-            "sources":    sources,
+            "sources":    [], # ส่ง array ว่างไป เพื่อหลอกให้ LINE Bot ไม่สร้าง "📚 แหล่งอ้างอิง:"
+ #           "sources": sources
         }
 
     except Exception as exc:

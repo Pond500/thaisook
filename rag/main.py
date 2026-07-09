@@ -10,14 +10,17 @@ Endpoints:
 """
 from __future__ import annotations
 
+import hashlib
 import logging
 import time
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -28,6 +31,24 @@ from .config import (
     TOP_K_DENSE, TOP_K_SPARSE, TOP_K_RRF, TOP_K_FINAL, RERANK_THRESHOLD, DATA_DIR
 )
 from .logger import new_request_id, log_search, log_error
+
+# ─── Short-link registry ────────────────────────────────────────────────────
+
+_doc_registry: dict[str, str] = {}  # short_id (8-char sha1) → rel_path
+
+
+def _short_id(rel_path: str) -> str:
+    """Deterministic 8-char hash of a file's relative path."""
+    return hashlib.sha1(rel_path.encode()).hexdigest()[:8]
+
+
+def _build_doc_registry(data_dir: Path) -> dict[str, str]:
+    registry: dict[str, str] = {}
+    for f in data_dir.rglob("*.pdf"):
+        rel = str(f.relative_to(data_dir))
+        registry[_short_id(rel)] = rel
+    return registry
+
 
 # ─── Logging ─────────────────────────────────────────────────────────────────
 
@@ -41,10 +62,14 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    global _doc_registry
     logger.info("🚀 ThaiSook RAG API กำลัง startup...")
     # Preload vectors index (lazy load ครั้งแรก)
     idx = get_index()
     logger.info(f"✅ Index พร้อมแล้ว — {idx.size} records")
+    # Build short-link registry
+    _doc_registry = _build_doc_registry(Path(DATA_DIR))
+    logger.info(f"✅ Doc registry: {len(_doc_registry)} PDF files indexed")
     yield
     logger.info("👋 ThaiSook RAG API shutdown")
 
@@ -148,7 +173,7 @@ async def chat(req: ChatRequest, request: Request) -> ChatResponse:
             session_store=session_store,
             session_id=req.session_id,
             query=req.query,
-            public_base_url=f"{str(request.base_url).rstrip('/')}/files",
+            public_base_url=f"{str(request.base_url).rstrip('/')}/doc",
         )
     except Exception as e:
         logger.exception(f"❌ /chat error: {e}")
@@ -199,7 +224,7 @@ async def search(req: SearchRequest) -> SearchResponse:
             title=r.get("metadata", {}).get("title", r.get("chunk_id", "")),
             source_file=r.get("metadata", {}).get("source_file", ""),
             source_url=(
-                f"/files/{quote(r.get('metadata', {}).get('source_file', '').strip().replace('\\\\', '/').lstrip('/'), safe='/')}"
+                f"/doc/{_short_id(r.get('metadata', {}).get('source_file', '').strip().replace('\\\\', '/').lstrip('/'))}"
                 if r.get("metadata", {}).get("source_file", "").strip() else ""
             ),
             page_range=r.get("metadata", {}).get("page_range", ""),
@@ -230,6 +255,19 @@ async def search(req: SearchRequest) -> SearchResponse:
         total=len(items),
         elapsed_ms=round(elapsed, 2),
     )
+
+
+@app.get(
+    "/doc/{short_id}",
+    summary="Short-link redirect ไปยัง PDF ต้นฉบับ",
+    tags=["Files"],
+    include_in_schema=False,
+)
+async def get_doc(short_id: str) -> RedirectResponse:
+    rel = _doc_registry.get(short_id)
+    if not rel:
+        raise HTTPException(status_code=404, detail="ไม่พบเอกสาร")
+    return RedirectResponse(url=f"/files/{quote(rel, safe='/')}")
 
 
 @app.get(
