@@ -174,6 +174,9 @@ class HealthResponse(BaseModel):
 
 # ─── Endpoints ───────────────────────────────────────────────────────────────
 
+# def (ไม่ใช่ async def): run_chat / hybrid_search เป็นงาน sync ที่ใช้เวลา 10+ วินาที
+# FastAPI จะรัน def ใน threadpool ถ้าเป็น async def จะบล็อก event loop ทั้งเซิร์ฟเวอร์
+# ระหว่างนั้น /health และ /line/webhook จะค้างตาม
 @app.post(
     "/chat",
     response_model=ChatResponse,
@@ -187,7 +190,7 @@ class HealthResponse(BaseModel):
 """,
     tags=["Chat"],
 )
-async def chat(req: ChatRequest, request: Request) -> ChatResponse:
+def chat(req: ChatRequest, request: Request) -> ChatResponse:
     t0 = time.perf_counter()
     try:
         result = run_chat(
@@ -223,7 +226,7 @@ async def chat(req: ChatRequest, request: Request) -> ChatResponse:
     description="ค้นหาด้วย hybrid retrieval + reranker แต่ไม่ส่งต่อ LLM — ใช้สำหรับ debug หรือ inspection",
     tags=["Search"],
 )
-async def search(req: SearchRequest) -> SearchResponse:
+def search(req: SearchRequest) -> SearchResponse:
     request_id = new_request_id()
     t0 = time.perf_counter()
     try:
