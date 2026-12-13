@@ -49,7 +49,7 @@ start_rag() {
 
     # รอ health check
     echo -n "   รอ server พร้อม"
-    for i in $(seq 1 30); do
+    for i in $(seq 1 120); do
         sleep 1
         echo -n "."
         if curl -sf "http://localhost:$PORT/health" > /dev/null 2>&1; then
@@ -59,7 +59,7 @@ start_rag() {
         fi
     done
     echo ""
-    error "Server ไม่ตอบสนองใน 30 วินาที — ดู log: $RAG_LOG"
+    error "Server ไม่ตอบสนองใน 120 วินาที — ดู log: $RAG_LOG"
     exit 1
 }
 

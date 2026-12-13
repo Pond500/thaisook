@@ -15,6 +15,7 @@ fail()  { echo -e "${RED}[✘]${NC} $*"; }
 head_() { echo -e "\n${CYAN}$*${NC}"; }
 
 PASS=0; FAIL=0
+RUN_ID="$(date +%s)"   # แยก session ต่อรอบ ไม่ให้ memory จากรอบก่อนปน
 
 # ── ฟังก์ชัน: ส่ง chat query ─────────────────────────────────
 # chat <id> <session_id> <query>
@@ -22,7 +23,7 @@ PASS=0; FAIL=0
 #   expect_no_ctx=1 → คาดว่า sources=0 (no-context rejection)
 #   expect_src=1    → คาดว่า sources>0 (มีผลจาก RAG)
 chat() {
-  local id="$1" sid="$2" q="$3" mode="${4:-any}"
+  local id="$1" sid="$2-$RUN_ID" q="$3" mode="${4:-any}"
   local out="$OUT_DIR/${id}.json"
   local payload
   payload=$(python3 -c "import json,sys; print(json.dumps({'session_id':sys.argv[1],'query':sys.argv[2]}))" "$sid" "$q")
@@ -58,19 +59,42 @@ PY
       python3 - "$out" <<'PY' || ok=0
 import json, sys
 d = json.load(open(sys.argv[1]))
-assert len(d.get("sources",[])) == 0, "คาดว่า sources=0"
-assert "ขออภัย" in d.get("answer",""), "ไม่พบ ขออภัย ในคำตอบ"
+a = d.get("answer","")
+assert "อ่านเพิ่มเติม" not in a, "คาดว่าไม่มีบล็อกอ่านเพิ่มเติม"
+assert ("ขออภัย" in a) or ("ขอโทษ" in a), "ไม่พบข้อความปฏิเสธ (ขออภัย/ขอโทษ)"
 PY
       [[ $ok -eq 0 ]] && reason="no-context reply ไม่ถูกต้อง"
       ;;
     rag)
-      # ต้องมี sources>0
-      python3 - "$out" <<'PY' || ok=0
-import json, sys
-d = json.load(open(sys.argv[1]))
-assert len(d.get("sources",[])) > 0, "คาดว่า sources>0"
+      # API คืน sources=[] เสมอ (เพื่อ LINE bot) → ตรวจจากเนื้อคำตอบแทน:
+      #   ต้องไม่ใช่ข้อความปฏิเสธ, มีบล็อก "อ่านเพิ่มเติม", LLM ไม่บอกว่าไม่มีข้อมูลในเอกสาร
+      #   และต้องอ่านง่าย (สั้น, ไม่มีคำย่อราชการ, อ้างอิงไม่เกิน 2)
+      reason=$(python3 - "$out" <<'PY'
+import json, re, sys
+a = json.load(open(sys.argv[1])).get("answer", "")
+REF = "\n📄 อ่านเพิ่มเติม\n"
+if a.startswith("ขอโทษนะคะ หนูยังไม่มีข้อมูล"):
+    print("ไม่มีเอกสารผ่าน threshold (no-context reply)"); sys.exit(1)
+if REF not in a:
+    print("ไม่มีบล็อกอ่านเพิ่มเติม"); sys.exit(1)
+body, refs = a.split(REF, 1)
+if re.match(r"\s*(ขออภัย|ขอโทษ)", body) or re.search(r"ไม่ได้อยู่ในเอกสาร|ไม่ได้ระบุ(ไว้)?ใน|ไม่มีข้อมูล|ไม่มีรายละเอียด|ไม่พบข้อมูล", body[:300]):
+    print("LLM ตอบว่าเอกสารไม่มีข้อมูล"); sys.exit(1)
+problems = []
+if len(body) > 700:  # แค่เตือน: บางคำถาม (เช่น สิทธิลดค่าโดยสารหลายประเภท) ต้องตอบยาวจริง
+    print(f"WARN: คำตอบยาว {len(body)} ตัวอักษร (> 700)", file=sys.stderr)
+jargon = [w for w in ["อปท.", "ศพส."] if w in body]
+if jargon:
+    problems.append("มีคำย่อ/ภาษาราชการ: " + ", ".join(jargon))
+if "**" in body or re.search(r"^#", body, re.M):
+    problems.append("มี markdown")
+n_refs = sum(1 for l in refs.splitlines() if l.startswith("- "))
+if n_refs > 2:
+    problems.append(f"อ้างอิง {n_refs} รายการ (> 2)")
+if problems:
+    print("อ่านยาก: " + "; ".join(problems)); sys.exit(1)
 PY
-      [[ $ok -eq 0 ]] && reason="ไม่พบ sources (RAG ไม่ทำงาน)"
+) || ok=0
       ;;
     any)
       ok=1  # pass ถ้า HTTP 200 + valid JSON
@@ -78,10 +102,8 @@ PY
   esac
 
   if [[ $ok -eq 1 ]]; then
-    local src_count
-    src_count=$(python3 -c "import json; d=json.load(open('$out')); print(len(d.get('sources',[])))")
     PASS=$((PASS+1))
-    info "[$id] PASS — sources=${src_count}"
+    info "[$id] PASS ($mode) — $(python3 -c "import json,sys;a=json.load(open(sys.argv[1]))['answer'];print(len(a.split('\n📄')[0]),'chars')" "$out")"
   else
     FAIL=$((FAIL+1))
     fail "[$id] FAIL — $reason"
