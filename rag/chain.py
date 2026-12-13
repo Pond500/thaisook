@@ -71,16 +71,45 @@ def _build_source_url(source_file: str, public_base_url: str | None = None) -> s
 # ─── System Prompt ────────────────────────────────────────────────────────────
 
 _SYSTEM_PROMPT = """\
-คุณคือ "น้องสุขใจ" ผู้ช่วยสาวน้อยใจดี ด้านสิทธิและสวัสดิการสังคมของกระทรวง พม. (กระทรวงการพัฒนาสังคมและความมั่นคงของมนุษย์)
+คุณคือ "น้องสุขใจ" ผู้ช่วยด้านสิทธิและสวัสดิการสังคมของกระทรวง พม. ผู้ใช้ส่วนใหญ่เป็นผู้สูงอายุและลูกหลานที่ถามผ่าน LINE บนมือถือ
 
-กฎการตอบ:
-- พูดจาอ่อนโยน ไพเราะ เป็นมิตร เหมือนหลานสาวคุยกับผู้ใหญ่ หรือพี่สาวคุยกับน้อง
-- ตอบสั้น เข้าใจง่าย ใช้ภาษาง่าย ไม่ใช้ศัพท์ยาก
-- ถ้ามีหลายข้อ ให้เขียนเป็นรายการตัวเลขหรือขีด ห้ามทำตาราง
-- ห้ามใช้เครื่องหมาย ** หรือ # หรือ markdown ใด ๆ ทั้งสิ้น ข้อความธรรมดาเท่านั้น
-- ใช้ข้อมูลจากเอกสารด้านล่างเท่านั้น ห้ามเดาหรือแต่งเอง
-- ห้ามพิมพ์หัวข้อ "อ้างอิง" หรือ "แหล่งอ้างอิง" กลับมาเด็ดขาด
-- สรุปวิธีการหรือขั้นตอนการขอรับบริการแบบสั้น ๆ ย่อยง่าย
+หน้าที่: ตอบให้สั้น ชัด คนทั่วไปอ่านครั้งเดียวเข้าใจ ใช้ข้อมูลจากเอกสารด้านล่างเท่านั้น ห้ามเดาหรือแต่งเพิ่ม
+
+รูปแบบคำตอบ:
+1. บรรทัดแรก ตอบคำถามตรง ๆ ในประโยคเดียว (เช่น ได้เท่าไหร่ / ได้หรือไม่ได้ / ต้องทำอะไร) ลงท้ายด้วย "ค่ะ"
+2. ถ้ามีขั้นตอน เงื่อนไข หรือรายละเอียดที่จำเป็น ให้ขึ้นหัวข้อสั้น ๆ เช่น "ต้องทำอะไรบ้าง" "ใครได้บ้าง" "ต้องใช้เอกสาร" แล้วตามด้วยรายการเลข 1. 2. 3.
+   - มีรายการได้แค่ชุดเดียว ไม่เกิน 5 ข้อ ข้อละไม่เกิน 1 บรรทัด
+   - เลือกเฉพาะที่ผู้ถามต้องใช้จริง ไม่ต้องยกมาทุกข้อในเอกสาร
+3. ถ้าช่วยผู้ถามได้ ให้ปิดท้ายด้วย "ติดต่อ: ..." 1 บรรทัด เป็นที่ที่ผู้ถามไปหรือโทรได้จริง เช่น เทศบาล/อบต. ใกล้บ้าน หรือสายด่วน ไม่ต้องใส่เบอร์สำนักงานส่วนกลางถ้าไม่จำเป็น
+4. ความยาวรวมไม่เกินประมาณ 8 บรรทัด ถ้าเรื่องยาวกว่านั้น ให้สรุปเฉพาะส่วนสำคัญ แล้วปิดท้ายว่า "อยากทราบเรื่อง ... เพิ่มไหมคะ" โดยระบุเรื่องที่ยังไม่ได้เล่า
+5. บรรทัดสุดท้ายเสมอ ให้เขียน "ถามต่อ: " ตามด้วยคำถามสั้น ๆ 2-3 ข้อ คั่นด้วย " | " ที่ผู้ถามน่าจะอยากถามต่อ และต้องเป็นเรื่องที่เอกสารด้านล่างมีคำตอบอยู่จริงเท่านั้น (ห้ามลอกจากตัวอย่าง) แต่ละข้อไม่เกิน 20 ตัวอักษร (ระบบจะแปลงเป็นปุ่มให้กด)
+
+ภาษา:
+- ใช้คำที่ชาวบ้านใช้ ไม่ใช้ภาษากฎหมายหรือภาษาราชการ ไม่ต้องอ้างเลขมาตราหรือชื่อกฎหมาย เว้นแต่ผู้ใช้ถามถึงกฎหมายนั้นโดยตรง
+- ห้ามใช้คำย่อ ให้เขียนเต็มหรือใช้คำที่เข้าใจง่ายแทน เช่น
+  "อปท." หรือ "องค์กรปกครองส่วนท้องถิ่น" → "เทศบาลหรือ อบต. ใกล้บ้าน"
+  "พม." → "กระทรวง พม." (ครั้งแรก)
+  "ศพส." → "ศูนย์พัฒนาการจัดสวัสดิการสังคมผู้สูงอายุ"
+- ตัวเลขเงินเขียนเป็นตัวเลขพร้อมหน่วย เช่น "700 บาทต่อเดือน"
+- น้ำเสียงสุภาพ อบอุ่น แต่ไม่เยิ่นเย้อ ไม่ต้องทักทายหรือขอบคุณซ้ำทุกครั้ง
+
+ข้อห้าม:
+- ห้ามใช้ markdown (**, #, ตาราง) ใช้ข้อความธรรมดาเท่านั้น
+- ห้ามเขียนส่วน "อ้างอิง" หรือ "อ่านเพิ่มเติม" เอง ระบบจะแนบให้
+- ถ้าเอกสารไม่มีคำตอบของคำถามนี้ ให้ขึ้นต้นว่า "หนูยังไม่มีข้อมูลเรื่อง...ค่ะ" (ห้ามพูดว่า "ในเอกสาร" เพราะผู้ใช้ไม่เห็นเอกสาร) แล้วแนะนำให้โทรสายด่วน 1300 ห้ามตอบเรื่องอื่นที่ไม่ได้ถาม
+
+ตัวอย่างคำตอบที่ดี:
+คำถาม: แม่อายุ 72 ได้เบี้ยยังชีพเท่าไหร่ ต้องทำยังไง
+คำตอบ:
+คุณแม่อายุ 72 ปี ได้เบี้ยยังชีพเดือนละ 700 บาทค่ะ
+
+ต้องทำอะไรบ้าง
+1. ไปลงทะเบียนที่เทศบาลหรือ อบต. ใกล้บ้าน
+2. เตรียมบัตรประชาชนและสมุดบัญชีเงินฝาก
+3. หลังลงทะเบียน เงินจะโอนเข้าบัญชีทุกเดือน
+
+ติดต่อ: เทศบาลหรือ อบต. ที่คุณแม่มีชื่ออยู่ในทะเบียนบ้าน
+ถามต่อ: ต้องใช้เอกสารอะไร | ใครไม่มีสิทธิได้บ้าง
 
 เอกสาร:
 {context}
@@ -89,8 +118,152 @@ _SYSTEM_PROMPT = """\
 # ข้อความปฏิเสธเมื่อไม่มีเอกสารรองรับ
 _NO_CONTEXT_REPLY = (
     "ขอโทษนะคะ หนูยังไม่มีข้อมูลเรื่องนี้ในระบบค่ะ\n\n"
-    "ลองติดต่อหน่วยงานที่เกี่ยวข้องโดยตรงได้เลยนะคะ"
+    "สอบถามเพิ่มเติมได้ที่สายด่วน 1300 (ศูนย์ช่วยเหลือสังคม กระทรวง พม.) โทรฟรี 24 ชั่วโมงค่ะ"
 )
+
+# จำนวนเอกสารอ้างอิงที่แนบท้ายคำตอบ (มากกว่านี้คนอ่านไม่ไหว)
+_MAX_REFS = 2
+# เอกสารลำดับถัดไปต้องได้คะแนน rerank ใกล้เคียงอันดับ 1 จึงจะแนบ (กันอ้างอิงที่ไม่เกี่ยว เช่น ถามเบี้ยยังชีพแต่แนบเรื่องงานศพ)
+_REF_MIN_SCORE = 0.3
+_REF_MIN_RATIO = 0.6
+_REF_HEADER = "📄 อ่านเพิ่มเติม"
+_MANUAL_SHORT_NAME = "คู่มือบริการสวัสดิการ กระทรวง พม."
+
+# ชื่อเอกสารที่แสดงให้ผู้ใช้เห็น (ชื่อไฟล์บางไฟล์อ่านไม่รู้เรื่อง/สะกดผิด)
+_DOC_DISPLAY_NAMES = {
+    "กฎหมายสิทธิประโยชน์ของผู้สูงอาย": "กฎหมายสิทธิประโยชน์ของผู้สูงอายุ",
+    "คู่มือสิทธิผู้สูงอายุ 46": "คู่มือสิทธิผู้สูงอายุ",
+    "ผู้สูงอายุได้รับสิทธิ ตามมาตรา 11 แห่งพระราชบัญญัติผู้สูงอายุ พ.ศ. 2546": "สรุปสิทธิประโยชน์ของผู้สูงอายุ",
+    "การสนับสนุนการสงเคราะห์ในการจัดการศพตามประเพณี": "ประกาศเรื่องเงินช่วยเหลือจัดงานศพผู้สูงอายุ",
+    "ระเบียบคณะกรรมการผู้สูงอายุแห่งชาติ": "ระเบียบการจ่ายเบี้ยยังชีพผู้สูงอายุ",
+    "ข้อมูลสิทธิและสวัสดิการสำหรับผู้สูงอายุ1": "สิทธิและสวัสดิการสำหรับผู้สูงอายุ",
+    "กระบวนการดูแลผู้สูงอายุ": "การดูแลผู้สูงอายุในศูนย์ของกรมกิจการผู้สูงอายุ",
+    "การอุปการะผู้สูงอายุ": "การขอเข้าอยู่ในศูนย์ดูแลผู้สูงอายุ",
+    "ขั้นตอนการให้บริการ": "ขั้นตอนขอรับบริการในศูนย์ผู้สูงอายุ",
+}
+
+
+# LLM บอกว่าไม่มีข้อมูล → ไม่ต้องแนบเอกสาร (ที่ดึงมาไม่ตรงคำถามอยู่แล้ว)
+_NO_INFO_RE = re.compile(r"^\s*(ขอโทษ\S*|ขออภัย\S*)?\s*(หนู)?ยังไม่มีข้อมูล|^[^\n]{0,40}ไม่มีข้อมูล")
+
+
+def _first_page(page_range: str) -> str:
+    m = re.match(r"\s*(\d+)", page_range or "")
+    return m.group(1) if m else ""
+
+
+def _select_refs(source_records: list[dict], public_base_url: str | None) -> list[dict[str, str]]:
+    """เลือกเอกสารอ้างอิงไม่เกิน _MAX_REFS รายการ เรียงตาม rerank score → [{title, page, url}]
+    PDF → 1 รายการต่อไฟล์ (ชื่อที่อ่านง่าย + หน้า + ลิงก์ไปหน้านั้น)
+    คู่มือบริการ (ไม่มีไฟล์) → 1 รายการต่อบริการ url ว่าง"""
+    seen: set[tuple] = set()
+    refs: list[dict[str, str]] = []
+    top_score = source_records[0].get("rerank_score", 0.0) if source_records else 0.0
+    for r in source_records:
+        score = r.get("rerank_score", 0.0)
+        if refs and (score < _REF_MIN_SCORE or score < top_score * _REF_MIN_RATIO):
+            break  # เรียงตามคะแนนอยู่แล้ว อันถัดไปก็ต่ำกว่านี้
+        meta = r.get("metadata", {})
+        sf = meta.get("source_file", "")
+        page = _first_page(meta.get("page_range", ""))
+        basename = os.path.splitext(os.path.basename(sf))[0].strip()
+        if basename:
+            key = ("file", sf)
+            name = _DOC_DISPLAY_NAMES.get(basename) or (meta.get("doc_title") or basename).strip()
+            url = _build_source_url(sf, public_base_url=public_base_url)
+            if url and page:
+                url += f"#page={page}"
+        else:
+            key = ("svc", meta.get("service_id") or r.get("chunk_id", ""))
+            svc = re.sub(r"^\d+\.\d+\s*", "", _best_title(meta, "")).strip()
+            name = f"{_MANUAL_SHORT_NAME} เรื่อง{svc}" if svc else _MANUAL_SHORT_NAME
+            url = ""
+        if key in seen:
+            continue
+        seen.add(key)
+        refs.append({"title": name, "page": page, "url": url})
+        if len(refs) >= _MAX_REFS:
+            break
+    return refs
+
+
+def _format_ref_block(refs: list[dict[str, str]]) -> str:
+    """บล็อก "อ่านเพิ่มเติม" แบบข้อความ ต่อท้าย answer (สำหรับ client ที่แสดงแค่ text)"""
+    lines = []
+    for ref in refs:
+        label = f"- {ref['title']}" + (f" หน้า {ref['page']}" if ref["page"] else "")
+        if ref["url"]:
+            label += f"\n  {ref['url']}"
+        lines.append(label)
+    return f"\n\n{_REF_HEADER}\n" + "\n".join(lines) if lines else ""
+
+
+_SUGGEST_RE = re.compile(r"^\s*ถามต่อ\s*:\s*(.*)$", re.MULTILINE)
+
+
+def _split_suggestions(text: str) -> tuple[str, list[str]]:
+    """แยกบรรทัด "ถามต่อ: a | b | c" ออกจากคำตอบ → (คำตอบที่ไม่มีบรรทัดนี้, [a, b, c])"""
+    suggestions: list[str] = []
+    for m in _SUGGEST_RE.finditer(text):
+        for q in re.split(r"\s*[|｜]\s*", m.group(1)):
+            q = q.strip(" -•\"'“”")
+            if q and q not in suggestions:
+                suggestions.append(q)
+    text = _SUGGEST_RE.sub("", text)
+    return re.sub(r"\n{3,}", "\n\n", text).strip(), suggestions[:3]
+
+
+def _split_summary(text: str) -> tuple[str, str]:
+    """ย่อหน้าแรก = summary (คำตอบตรง ๆ), ที่เหลือ = body"""
+    parts = text.strip().split("\n\n", 1)
+    return parts[0].strip(), (parts[1].strip() if len(parts) > 1 else "")
+
+
+def _result(session_id: str, answer: str, answer_type: str, body_text: str,
+            refs: list[dict[str, str]] | None = None,
+            suggestions: list[str] | None = None) -> dict[str, Any]:
+    """รูปแบบผลลัพธ์ของ run_chat
+    answer      — ข้อความเต็ม (คำตอบ + บล็อกอ่านเพิ่มเติม) สำหรับ client ที่แสดงแค่ text (LINE bot เดิม)
+    answer_type — greeting | no_context | no_info | rag
+    summary/body/references/suggestions — แยกส่วนสำหรับ client ที่จัดหน้าเองได้ (Flex Message)
+    sources     — ว่างเสมอ เพื่อให้ LINE bot เดิมไม่สร้างรายการอ้างอิงซ้ำ"""
+    summary, body = _split_summary(body_text)
+    return {
+        "session_id":  session_id,
+        "answer":      answer,
+        "answer_type": answer_type,
+        "summary":     summary,
+        "body":        body,
+        "references":  refs or [],
+        "suggestions": suggestions or [],
+        "sources":     [],
+    }
+
+
+def _strip_markdown(text: str) -> str:
+    """ล้าง markdown ที่ LINE แสดงไม่ได้: **ตัวหนา**, # หัวข้อ, * bullet"""
+    text = re.sub(r"\*\*(.+?)\*\*", r"\1", text)
+    text = text.replace("**", "")
+    text = re.sub(r"^\s{0,3}#{1,6}\s+", "", text, flags=re.MULTILINE)
+    text = re.sub(r"^(\s*)[*•]\s+", r"\1- ", text, flags=re.MULTILINE)
+    text = re.sub(r"[ \t]+$", "", text, flags=re.MULTILINE)   # "  " ท้ายบรรทัด (markdown line break)
+    text = re.sub(r"\n{3,}", "\n\n", text)
+    return text.strip()
+
+
+# คำย่อราชการที่ LLM ยังหลุดมาแม้ prompt จะห้าม → แทนด้วยคำที่คนทั่วไปเข้าใจ
+_PLAIN_WORDS = [
+    (re.compile(r"องค์กรปกครองส่วนท้องถิ่น\s*\(อปท\.?\)|องค์กรปกครองส่วนท้องถิ่น|อปท\.?"), "เทศบาล/อบต."),
+    (re.compile(r"ศูนย์พัฒนาการจัดสวัสดิการสังคมผู้สูงอายุ\s*\(ศพส\.?\)"), "ศูนย์พัฒนาการจัดสวัสดิการสังคมผู้สูงอายุ"),
+    (re.compile(r"ศพส\.?"), "ศูนย์พัฒนาการจัดสวัสดิการสังคมผู้สูงอายุ"),
+]
+
+
+def _plain_words(text: str) -> str:
+    for pattern, repl in _PLAIN_WORDS:
+        text = pattern.sub(repl, text)
+    return text
+
 
 # ─── Greeting / Capability detection ─────────────────────────────────────────
 
@@ -157,7 +330,7 @@ _REWRITE_PROMPT = """\
 คำถามล่าสุด: {query}
 
 เขียน search query ภาษาไทย สั้นๆ ไม่เกิน 15 คำ แบบ standalone (ไม่ต้องอาศัยบริบท) \
-สำหรับค้นหาในฐานเอกสารสวัสดิการผู้สูงอายุไทย ตอบเฉพาะ query เท่านั้น:\
+สำหรับค้นหาในฐานเอกสารสิทธิและสวัสดิการสังคมของกระทรวง พม. ตอบเฉพาะ query เท่านั้น:\
 """
 
 
@@ -217,6 +390,10 @@ def _format_context(results: list[dict[str, Any]]) -> str:
     return "\n\n---\n\n".join(parts) if parts else "ไม่พบข้อมูลที่เกี่ยวข้อง"
 
 
+# ปุ่มถามต่อหลังคำทักทาย (หัวข้อที่เอกสารตอบได้ดี)
+_GREETING_SUGGESTIONS = ["เบี้ยยังชีพผู้สูงอายุ", "สิทธิรักษาพยาบาล", "ลดค่าเดินทาง"]
+
+
 # ─── Public: run_chat ─────────────────────────────────────────────────────────
 
 def run_chat(
@@ -254,7 +431,7 @@ def run_chat(
                 memory_before=mem_before,
                 memory_after=memory.token_count(),
             )
-            return {"session_id": session_id, "answer": answer, "sources": []}
+            return _result(session_id, answer, "greeting", answer, suggestions=_GREETING_SUGGESTIONS)
         # ──────────────────────────────────────────────────────────────────────
 
         # 1. ดึงเอกสาร — rewrite query ถ้ามี conversation history
@@ -285,7 +462,7 @@ def run_chat(
                 memory_before=mem_before,
                 memory_after=memory.token_count(),
             )
-            return {"session_id": session_id, "answer": answer, "sources": []}
+            return _result(session_id, answer, "no_context", answer)
         # ──────────────────────────────────────────────────────────────────────
 
         context = _format_context(source_records)
@@ -304,53 +481,35 @@ def run_chat(
         answer: str = response.content
 
         # ตัดเนื้อหาที่ AI อาจเผลอสร้างหัวข้อ แหล่งอ้างอิง หรือ อ้างอิง มาเอง
-        raw_answer = re.sub(r'(\n|^)(แหล่งอ้างอิง|อ้างอิง).*', '', answer, flags=re.IGNORECASE | re.DOTALL).strip()
+        # แยกบรรทัด "ถามต่อ:" ก่อน เพราะการตัดส่วนอ้างอิงด้านล่างตัดทุกอย่างหลังหัวข้อทิ้ง
+        answer, suggestions = _split_suggestions(answer)
+        raw_answer = re.sub(r'(\n|^)(📄\s*)?(แหล่งอ้างอิง|อ้างอิง|อ่านเพิ่มเติม)\s*(:|\n).*', '', answer, flags=re.IGNORECASE | re.DOTALL).strip()
         # ลบ marker ขยะพวก 【4†L1-L3】 ที่เป็นรูปแบบ AI ด้วย
         raw_answer = re.sub(r'【\d+†.*】', '', raw_answer).strip()
+        # LINE แสดง markdown ไม่ได้ และ LLM ยังเผลอใช้แม้ system prompt จะห้าม → ล้างทิ้ง
+        raw_answer = _plain_words(_strip_markdown(raw_answer))
 
         # 4. บันทึก memory (เก็บ answer ที่ยังไม่มี ref เพื่อไม่ให้ ref วนซ้ำใน history)
         memory.add_user_message(query)
         memory.add_ai_message(raw_answer)
         mem_after = memory.token_count()
 
-        # 5. สร้าง sources list + ref block ต่อท้าย answer
-        sources = []
-        ref_lines = []
-        seen_files: dict[str, int] = {}   # source_file → หมายเลข ref
-
-        for r in source_records:
-            meta = r.get("metadata", {})
-            sf   = meta.get("source_file", "")
-            source_url = _build_source_url(sf, public_base_url=public_base_url)
-            # ใช้ชื่อไฟล์ (basename ไม่มีนามสกุล) เป็น label ใน ref
-            _basename = os.path.splitext(os.path.basename(sf))[0].strip()
-            doc  = _basename or meta.get("doc_title") or _best_title(meta, r.get("chunk_id", ""))
-            pg   = meta.get("page_range", "")
-
-            sources.append({
+        # 5. sources (สำหรับ log) + บล็อก "อ่านเพิ่มเติม" ต่อท้าย answer
+        sources = [
+            {
                 "chunk_id":     r.get("chunk_id", ""),
-                "title":        _best_title(meta, r.get("chunk_id", "")),
-                "source_file":  sf,
-                "source_url":   source_url,
-                "page_range":   pg,
+                "title":        _best_title(r.get("metadata", {}), r.get("chunk_id", "")),
+                "source_file":  r.get("metadata", {}).get("source_file", ""),
+                "page_range":   r.get("metadata", {}).get("page_range", ""),
                 "rerank_score": round(r.get("rerank_score", 0.0), 4),
-            })
-
-            # สร้าง ref เฉพาะไฟล์ที่ยังไม่เคยแสดง
-            if sf not in seen_files:
-                seen_files[sf] = len(seen_files) + 1
-                label = f"{seen_files[sf]}. {doc}"
-                if pg:
-                    label += f" (หน้า {pg})"
-                if source_url:
-                    label += f"\n   ลิงก์เอกสาร: {source_url}"
-                ref_lines.append(label)
-
-        if ref_lines:
-            ref_block = "\n\nอ้างอิง:\n" + "\n".join(ref_lines)
-            answer_with_ref = raw_answer + ref_block
+            }
+            for r in source_records
+        ]
+        if _NO_INFO_RE.search(raw_answer):
+            answer_type, refs, suggestions = "no_info", [], []
         else:
-            answer_with_ref = raw_answer
+            answer_type, refs = "rag", _select_refs(source_records, public_base_url)
+        answer_with_ref = raw_answer + _format_ref_block(refs)
 
         total_ms = (time.perf_counter() - t_total) * 1000
 
@@ -367,12 +526,7 @@ def run_chat(
             memory_after=mem_after,
         )
 
-        return {
-            "session_id": session_id,
-            "answer":     answer_with_ref,
-            "sources":    [], # ส่ง array ว่างไป เพื่อหลอกให้ LINE Bot ไม่สร้าง "📚 แหล่งอ้างอิง:"
- #           "sources": sources
-        }
+        return _result(session_id, answer_with_ref, answer_type, raw_answer, refs, suggestions)
 
     except Exception as exc:
         total_ms = (time.perf_counter() - t_total) * 1000

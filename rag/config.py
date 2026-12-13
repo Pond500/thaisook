@@ -43,3 +43,10 @@ MEMORY_MAX_TOKEN: int   = int(_get("MEMORY_MAX_TOKEN", "5000"))
 # ─── Source document URL ─────────────────────────────────────────────────────
 DATA_DIR: Path          = Path(__file__).parent / _get("DATA_DIR", "../data")
 PDF_PUBLIC_BASE_URL: str= _get("PDF_PUBLIC_BASE_URL", "http://localhost:10232/files")
+
+# ─── LINE bot ────────────────────────────────────────────────────────────────
+LINE_CHANNEL_SECRET: str       = _get("LINE_CHANNEL_SECRET", "")
+LINE_CHANNEL_ACCESS_TOKEN: str = _get("LINE_CHANNEL_ACCESS_TOKEN", "")
+# URL สาธารณะของ API (https) — ใช้สร้างลิงก์เอกสารในการ์ด LINE เพราะ webhook ผ่าน tunnel
+# ทำให้ request.base_url เป็น http:// ซึ่ง LINE เปิดไม่ได้บางเครื่อง
+PUBLIC_BASE_URL: str           = _get("PUBLIC_BASE_URL", "http://localhost:10232").rstrip("/")

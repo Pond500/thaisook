@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+from pythainlp.tokenize import word_tokenize
 from rank_bm25 import BM25Okapi
 from sentence_transformers import SentenceTransformer, CrossEncoder
 
@@ -32,18 +33,27 @@ from .config import (
 
 logger = logging.getLogger(__name__)
 
-# ─── Thai tokenizer (เหมือนใน embed.py) ────────────────────────────────────
+# ─── Thai tokenizer สำหรับ BM25 ──────────────────────────────────────────────
+# ภาษาไทยไม่เว้นวรรคระหว่างคำ ถ้า split ด้วยช่องว่าง ทั้งประโยคจะกลายเป็น token เดียว
+# และ BM25 จะไม่ match อะไรเลย → ใช้ pythainlp (newmm) ตัดคำ
+# หมายเหตุ: BM25 index สร้างจาก text ตอนโหลด ไม่ได้ใช้ sparse_vector ใน vectors.jsonl
 
 _STOPWORDS = {
     "และ","ของ","ใน","ที่","ได้","ให้","มี","เป็น","การ","จาก","แต่","โดย",
     "ว่า","หรือ","กับ","ก็","แล้ว","ด้วย","ไป","มา","ซึ่ง","จะ","ถ้า","แห่ง",
     "ต้อง","นั้น","นี้","อยู่","เพื่อ","ความ","ไม่","ตาม","อื่น","บาง","ทุก",
-    "เมื่อ","พระ","ราชบัญญัติ","พ.ศ","มาตรา","ข้อ","วรรค","ประกาศ","กฎหมาย",
+    "เมื่อ","แก่","อาจ","ทั้ง","ต่อ","ไว้","อัน","หาก","เช่น","คือ","ละ",
+    "อะไร","ไหม","บ้าง","อย่างไร","ยังไง","เท่าไหร่","เท่าไร","ครับ","ค่ะ","คะ","นะ",
 }
+_NON_WORD = re.compile(r"[^\u0E00-\u0E7Fa-z0-9]")
+
 
 def _tokenize(text: str) -> list[str]:
-    text = re.sub(r"[^\u0E00-\u0E7Fa-zA-Z0-9]", " ", text)
-    tokens = [t for t in text.split() if len(t) >= 2 and t not in _STOPWORDS]
+    text = _NON_WORD.sub(" ", text.lower())
+    tokens = [
+        t for t in word_tokenize(text, engine="newmm", keep_whitespace=False)
+        if (len(t) >= 2 or t.isdigit()) and t not in _STOPWORDS
+    ]
     return tokens or ["_empty_"]
 
 
@@ -124,18 +134,21 @@ def _get_reranker() -> CrossEncoder:
 def _dense_search(query_vec: np.ndarray, index: InMemoryIndex, top_k: int) -> list[int]:
     """คืน index ของ records เรียงตาม cosine similarity"""
     scores = index.dense_matrix @ query_vec          # dot product (vectors normalize แล้ว)
+    top_k = min(top_k, len(scores))
     top_idx = np.argpartition(scores, -top_k)[-top_k:]
     top_idx = top_idx[np.argsort(scores[top_idx])[::-1]]
     return top_idx.tolist()
 
 
 def _sparse_search(query: str, index: InMemoryIndex, top_k: int) -> list[int]:
-    """คืน index ของ records เรียงตาม BM25 score"""
+    """คืน index ของ records เรียงตาม BM25 score (เฉพาะ score > 0)"""
     tokens = _tokenize(query)
     scores = index.bm25.get_scores(tokens)
+    top_k = min(top_k, len(scores))
     top_idx = np.argpartition(scores, -top_k)[-top_k:]
     top_idx = top_idx[np.argsort(scores[top_idx])[::-1]]
-    return top_idx.tolist()
+    # ไม่ส่ง doc ที่ไม่ match เลยเข้า RRF — ไม่งั้นจะได้ doc สุ่มแย่งที่ผลจาก dense
+    return [int(i) for i in top_idx if scores[i] > 0]
 
 
 def _rrf_fusion(

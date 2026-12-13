@@ -1,0 +1,40 @@
+# systemd unit สำหรับ ThaiSook RAG API + LINE webhook
+# ติดตั้ง: ดู deploy/README.md (แก้ User / path ด้านล่างให้ตรงเครื่องก่อน)
+#   sudo cp deploy/thaisook.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now thaisook
+# ดู log: journalctl -u thaisook -f
+
+[Unit]
+Description=ThaiSook RAG API + LINE webhook (uvicorn)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/home/ubuntu/thaisook
+Environment=PYTHONUNBUFFERED=1
+Environment=HF_HOME=/home/ubuntu/.cache/huggingface
+# ใช้ model ที่ดาวน์โหลดไว้แล้วเท่านั้น ไม่ต่อ HuggingFace ตอน start (start เร็วขึ้น และไม่พังถ้า HF ล่ม)
+Environment=HF_HUB_OFFLINE=1
+
+# ต้องใช้ worker เดียว: session memory เก็บใน process ถ้ามีหลาย worker บทสนทนาจะกระจาย
+# ฟังแค่ 127.0.0.1 ให้ nginx / cloudflared บนเครื่องเดียวกันส่งต่อเข้ามา
+# (ถ้า load balancer อยู่คนละเครื่องและยิงตรงมาที่ VM ให้เปลี่ยนเป็น --host 0.0.0.0 และจำกัดด้วย firewall)
+ExecStart=/home/ubuntu/thaisook/.venv/bin/python -m uvicorn rag.main:app \
+    --host 127.0.0.1 --port 10232 --workers 1 \
+    --proxy-headers --forwarded-allow-ips=127.0.0.1
+
+Restart=always
+RestartSec=5
+# โหลด index + embed model + reranker ใช้เวลา ~20–60 วินาทีบน CPU
+TimeoutStartSec=300
+# ใช้ RAM ~4–5 GB ตอนรัน
+MemoryHigh=7G
+
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

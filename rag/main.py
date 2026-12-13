@@ -7,6 +7,7 @@ Endpoints:
   GET  /sessions/{session_id}   — ดู chat history ของ session
   DELETE /sessions/{session_id} — ล้าง memory ของ session
   GET  /health                  — health check + stats
+  POST /line/webhook            — LINE Messaging API webhook (ดู line_bot.py)
 """
 from __future__ import annotations
 
@@ -25,8 +26,9 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .chain import run_chat
+from .line_bot import router as line_router
 from .memory import session_store
-from .retriever import get_index, hybrid_search
+from .retriever import get_index, hybrid_search, _get_embed_model, _get_reranker
 from .config import (
     TOP_K_DENSE, TOP_K_SPARSE, TOP_K_RRF, TOP_K_FINAL, RERANK_THRESHOLD, DATA_DIR
 )
@@ -34,7 +36,8 @@ from .logger import new_request_id, log_search, log_error
 
 # ─── Short-link registry ────────────────────────────────────────────────────
 
-_doc_registry: dict[str, str] = {}  # short_id (8-char sha1) → rel_path
+_doc_registry: dict[str, str] = {}
+_DOC_SUFFIXES = {".pdf", ".jpg", ".jpeg", ".png"}  # short_id (8-char sha1) → rel_path
 
 
 def _short_id(rel_path: str) -> str:
@@ -44,7 +47,9 @@ def _short_id(rel_path: str) -> str:
 
 def _build_doc_registry(data_dir: Path) -> dict[str, str]:
     registry: dict[str, str] = {}
-    for f in data_dir.rglob("*.pdf"):
+    for f in data_dir.rglob("*"):
+        if f.suffix.lower() not in _DOC_SUFFIXES or not f.is_file():
+            continue
         rel = str(f.relative_to(data_dir))
         registry[_short_id(rel)] = rel
     return registry
@@ -67,9 +72,13 @@ async def lifespan(app: FastAPI):
     # Preload vectors index (lazy load ครั้งแรก)
     idx = get_index()
     logger.info(f"✅ Index พร้อมแล้ว — {idx.size} records")
+    # โหลด embed model + reranker ตั้งแต่ startup ไม่งั้นคำถามแรกจะช้า ~40 วินาที
+    _get_embed_model()
+    _get_reranker()
+    logger.info("✅ Embed model + reranker พร้อมแล้ว")
     # Build short-link registry
     _doc_registry = _build_doc_registry(Path(DATA_DIR))
-    logger.info(f"✅ Doc registry: {len(_doc_registry)} PDF files indexed")
+    logger.info(f"✅ Doc registry: {len(_doc_registry)} source files indexed")
     yield
     logger.info("👋 ThaiSook RAG API shutdown")
 
@@ -90,6 +99,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(line_router)
+
 app.mount("/files", StaticFiles(directory=str(DATA_DIR), check_dir=True), name="files")
 
 # ─── Schemas ─────────────────────────────────────────────────────────────────
@@ -106,11 +117,21 @@ class SourceDoc(BaseModel):
     page_range: str
     rerank_score: float
 
+class Reference(BaseModel):
+    title: str
+    page: str = ""
+    url: str = ""
+
 class ChatResponse(BaseModel):
     session_id: str
-    answer: str
+    answer: str = Field(..., description="ข้อความเต็ม (คำตอบ + บล็อกอ่านเพิ่มเติม) สำหรับ client ที่แสดงแค่ข้อความ")
     sources: list[SourceDoc]
     elapsed_ms: float
+    answer_type: str = Field("rag", description="greeting | no_context | no_info | rag")
+    summary: str = Field("", description="ย่อหน้าแรก: คำตอบตรง ๆ")
+    body: str = Field("", description="รายละเอียด/ขั้นตอน (ไม่รวมอ้างอิง)")
+    references: list[Reference] = Field(default_factory=list, description="เอกสารอ่านเพิ่มเติม ≤ 2 รายการ")
+    suggestions: list[str] = Field(default_factory=list, description="คำถามต่อที่แนะนำ ≤ 3 ข้อ")
 
 class SearchRequest(BaseModel):
     query: str = Field(..., min_length=1)
@@ -187,6 +208,11 @@ async def chat(req: ChatRequest, request: Request) -> ChatResponse:
         answer=result["answer"],
         sources=[SourceDoc(**s) for s in result["sources"]],
         elapsed_ms=round(elapsed, 2),
+        answer_type=result["answer_type"],
+        summary=result["summary"],
+        body=result["body"],
+        references=[Reference(**r) for r in result["references"]],
+        suggestions=result["suggestions"],
     )
 
 
@@ -267,7 +293,8 @@ async def get_doc(short_id: str) -> RedirectResponse:
     rel = _doc_registry.get(short_id)
     if not rel:
         raise HTTPException(status_code=404, detail="ไม่พบเอกสาร")
-    return RedirectResponse(url=f"/files/{quote(rel, safe='/')}")
+    # relative redirect: /doc/<id> → ../files/... ใช้ได้ทั้งตอนรันตรง และอยู่หลัง nginx ใต้ /thaisook/
+    return RedirectResponse(url=f"../files/{quote(rel, safe='/')}")
 
 
 @app.get(
