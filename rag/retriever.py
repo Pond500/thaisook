@@ -208,38 +208,55 @@ def hybrid_search(
     top_k_rrf: int = TOP_K_RRF,
     top_k_final: int = TOP_K_FINAL,
     rerank_threshold: float = RERANK_THRESHOLD,
+    extra_queries: list[str] | None = None,
+    rerank_query: str | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
     """
     Full hybrid retrieval pipeline:
       dense(20) + sparse(20) → RRF(10) → rerank → filter(threshold) → top_k_final(5)
+
+    extra_queries: คำค้นเพิ่ม (เช่น คำค้นที่ LLM เขียนใหม่) ดึง candidate ของทุกคำค้นมารวมใน RRF
+      จำนวนที่ส่งเข้า reranker ยังเท่าเดิม (top_k_rrf) จึงไม่ช้าลง
+    rerank_query: ข้อความที่ใช้ให้คะแนนตอน rerank (ค่าเริ่มต้น = query)
+      ใช้คำค้นที่เขียนใหม่ได้ดีกว่าคำถามภาษาพูด เพราะ reranker ให้คะแนนต่ำมากเมื่อคำไม่ตรงกับเอกสาร
+      เช่น "ถูกสามีทำร้าย" กับเอกสาร "ความรุนแรงในครอบครัว"
 
     Returns:
         (results, stats) where stats = {dense_hits, sparse_hits, rrf_hits,
                                         reranked, threshold_filtered}
     """
     index = get_index()
+    queries = [query] + [q for q in (extra_queries or []) if q and q != query]
 
-    # 1. Embed query
+    # 1. Embed queries (ครั้งเดียวทั้งชุด)
     embed_model = _get_embed_model()
-    query_vec = embed_model.encode(
-        [query],
+    query_vecs = embed_model.encode(
+        queries,
         normalize_embeddings=True,
         show_progress_bar=False,
-    )[0].astype(np.float32)
+    ).astype(np.float32)
 
-    # 2. Dense + Sparse search
-    dense_ids  = _dense_search(query_vec, index, top_k_dense)
-    sparse_ids = _sparse_search(query, index, top_k_sparse)
+    # 2. Dense + Sparse search ของทุกคำค้น
+    ranked_lists: list[list[int]] = []
+    dense_ids: list[int] = []
+    sparse_ids: list[int] = []
+    for q, vec in zip(queries, query_vecs):
+        d = _dense_search(vec, index, top_k_dense)
+        s = _sparse_search(q, index, top_k_sparse)
+        ranked_lists += [d, s]
+        dense_ids += d
+        sparse_ids += s
 
     # 3. RRF fusion
-    rrf_ids = _rrf_fusion([dense_ids, sparse_ids], top_k=top_k_rrf)
+    rrf_ids = _rrf_fusion(ranked_lists, top_k=top_k_rrf)
 
     # 4. Rerank + threshold + top_k_final
-    results = _rerank(query, rrf_ids, index, top_k=top_k_final, threshold=rerank_threshold)
+    results = _rerank(rerank_query or query, rrf_ids, index, top_k=top_k_final, threshold=rerank_threshold)
 
     stats = {
-        "dense_hits":         len(dense_ids),
-        "sparse_hits":        len(sparse_ids),
+        "queries":            len(queries),
+        "dense_hits":         len(set(dense_ids)),
+        "sparse_hits":        len(set(sparse_ids)),
         "rrf_hits":           len(rrf_ids),
         "reranked":           len(results),
         "threshold_filtered": len(rrf_ids) - len(results),

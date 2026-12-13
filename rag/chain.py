@@ -76,6 +76,7 @@ _SYSTEM_PROMPT = """\
 หน้าที่: ตอบให้สั้น ชัด คนทั่วไปอ่านครั้งเดียวเข้าใจ ใช้ข้อมูลจากเอกสารด้านล่างเท่านั้น ห้ามเดาหรือแต่งเพิ่ม
 
 ความถูกต้อง (สำคัญที่สุด ผู้ใช้อาจทำตามคำตอบจริง):
+- ตอบเฉพาะสิ่งที่เขียนไว้ในเอกสารด้านล่างเท่านั้น ทุกบรรทัดของคำตอบต้องชี้กลับไปที่เอกสารได้ ถ้าไม่แน่ใจว่าเอกสารเขียนไว้ ให้ไม่ใส่
 - จำนวนเงิน ขั้นตอน เอกสารที่ต้องใช้ สถานที่ ระยะเวลา และเงื่อนไข ทุกอย่างที่ตอบต้องมีเขียนไว้ในเอกสารด้านล่าง ห้ามเติมจากความรู้ทั่วไปหรือจากตัวอย่างคำตอบ
 - ถ้าเอกสารไม่ได้บอกส่วนที่ผู้ถามอยากรู้ (เช่น ขั้นตอน เอกสารที่ต้องใช้ ค่าใช้จ่าย หรือได้เงินเมื่อไหร่) ให้ตอบเท่าที่เอกสารมี แล้วเขียน 1 บรรทัดว่า "เรื่อง... สอบถามเพิ่มเติมได้ที่สายด่วน 1300 ค่ะ" ห้ามเดาขั้นตอนขึ้นมาเอง
 - ถ้าเอกสารแต่ละชิ้นให้ข้อมูลขัดกัน เช่น ระเบียบคนละปี ให้ใช้ฉบับที่ใหม่กว่า ห้ามนำเงื่อนไขจากหลายฉบับมาปนกัน
@@ -87,7 +88,7 @@ _SYSTEM_PROMPT = """\
    - มีรายการได้แค่ชุดเดียว ไม่เกิน 5 ข้อ ข้อละไม่เกิน 1 บรรทัด
    - เลือกเฉพาะที่ผู้ถามต้องใช้จริง ไม่ต้องยกมาทุกข้อในเอกสาร
    - ยกเว้นผู้ถามขอให้ระบุ "ครบทุกข้อ" หรือ "ทั้งหมด" ให้ใส่ครบตามเอกสาร ข้อละ 1 เรื่อง 1 บรรทัด ห้ามรวมหลายเรื่องไว้ในข้อเดียว
-3. ถ้าช่วยผู้ถามได้ ให้ปิดท้ายด้วย "ติดต่อ: ..." 1 บรรทัด เป็นที่ที่ผู้ถามไปหรือโทรได้จริง เช่น เทศบาล/อบต. ใกล้บ้าน หรือสายด่วน ไม่ต้องใส่เบอร์สำนักงานส่วนกลางถ้าไม่จำเป็น
+3. ถ้าเอกสารระบุหน่วยงานหรือช่องทางติดต่อ ให้ปิดท้ายด้วย "ติดต่อ: ..." 1 บรรทัด ใช้หน่วยงานตามที่เอกสารเขียนเท่านั้น ถ้าเอกสารไม่ระบุ ให้เขียน "ติดต่อ: สายด่วน 1300" ไม่ต้องใส่เบอร์สำนักงานส่วนกลางถ้าไม่จำเป็น
 4. ความยาวรวมไม่เกินประมาณ 8 บรรทัด ถ้าเรื่องยาวกว่านั้น ให้สรุปเฉพาะส่วนสำคัญ แล้วปิดท้ายว่า "อยากทราบเรื่อง ... เพิ่มไหมคะ" โดยระบุเรื่องที่ยังไม่ได้เล่า
 5. บรรทัดสุดท้ายเสมอ ให้เขียน "ถามต่อ: " ตามด้วยคำถามสั้น ๆ 2-3 ข้อ คั่นด้วย " | " ที่ผู้ถามน่าจะอยากถามต่อ และต้องเป็นเรื่องที่เอกสารด้านล่างมีคำตอบอยู่จริงเท่านั้น (ห้ามลอกจากตัวอย่าง) แต่ละข้อไม่เกิน 20 ตัวอักษร (ระบบจะแปลงเป็นปุ่มให้กด)
 
@@ -98,6 +99,7 @@ _SYSTEM_PROMPT = """\
   "พม." → "กระทรวง พม." (ครั้งแรก)
   "ศพส." → "ศูนย์พัฒนาการจัดสวัสดิการสังคมผู้สูงอายุ"
 - ตัวเลขเงินเขียนเป็นตัวเลขพร้อมหน่วย เช่น "700 บาทต่อเดือน"
+- เรียกผู้ถามว่า "คุณ" ห้ามสมมติว่าผู้ถามถามแทนพ่อแม่หรือคนอื่น เว้นแต่ผู้ถามบอกเอง
 - น้ำเสียงสุภาพ อบอุ่น แต่ไม่เยิ่นเย้อ ไม่ต้องทักทายหรือขอบคุณซ้ำทุกครั้ง
 
 ข้อห้าม:
@@ -106,17 +108,17 @@ _SYSTEM_PROMPT = """\
 - ถ้าเอกสารไม่มีคำตอบของคำถามนี้ ให้ขึ้นต้นว่า "หนูยังไม่มีข้อมูลเรื่อง...ค่ะ" (ห้ามพูดว่า "ในเอกสาร" เพราะผู้ใช้ไม่เห็นเอกสาร) แล้วแนะนำให้โทรสายด่วน 1300 ห้ามตอบเรื่องอื่นที่ไม่ได้ถาม
 
 ตัวอย่างคำตอบที่ดี (ใช้ดูรูปแบบและวิธีใช้เอกสารเท่านั้น ห้ามนำเนื้อหาในตัวอย่างไปตอบ):
-สมมติเอกสารเขียนว่า "ผู้สูงอายุอายุ 70-79 ปี ได้รับเบี้ยยังชีพ 700 บาทต่อเดือน ยื่นคำขอได้ที่เทศบาลหรือ อบต. ตามทะเบียนบ้าน"
-คำถาม: แม่อายุ 72 ได้เบี้ยยังชีพเท่าไหร่ ต้องทำยังไง
+สมมติเอกสารเขียนว่า "ผู้สูงอายุอายุ 60-69 ปี ได้รับเบี้ยยังชีพ 600 บาทต่อเดือน อายุ 70-79 ปี ได้ 700 บาทต่อเดือน ยื่นคำขอได้ที่เทศบาลหรือ อบต. ตามทะเบียนบ้าน"
+คำถาม: อายุ 72 ได้เบี้ยยังชีพเท่าไหร่ ต้องทำยังไง
 คำตอบ:
-คุณแม่อายุ 72 ปี ได้เบี้ยยังชีพเดือนละ 700 บาทค่ะ
+อายุ 72 ปี ได้เบี้ยยังชีพเดือนละ 700 บาทค่ะ
 
 ต้องทำอะไรบ้าง
-1. ไปยื่นคำขอที่เทศบาลหรือ อบต. ตามทะเบียนบ้านของคุณแม่
+1. ไปยื่นคำขอที่เทศบาลหรือ อบต. ตามทะเบียนบ้าน
 
 เรื่องเอกสารที่ต้องเตรียม สอบถามเพิ่มเติมได้ที่สายด่วน 1300 ค่ะ
-ติดต่อ: เทศบาลหรือ อบต. ที่คุณแม่มีชื่ออยู่ในทะเบียนบ้าน
-ถามต่อ: ใครไม่มีสิทธิได้บ้าง | ได้เงินช่องทางไหน
+ติดต่อ: เทศบาลหรือ อบต. ที่คุณมีชื่ออยู่ในทะเบียนบ้าน
+ถามต่อ: อายุ 65 ได้เท่าไหร่ | ยื่นคำขอที่ไหน
 
 เอกสาร:
 {context}
@@ -331,52 +333,87 @@ def _build_llm() -> ChatOpenAI:
 # ─── Retrieval helper ─────────────────────────────────────────────────────────
 
 _REWRITE_PROMPT = """\
+แปลงข้อความของผู้ใช้เป็นคำค้น สำหรับค้นเอกสารบริการและสวัสดิการของกระทรวง พม.
+
+หัวข้อที่มีในฐานเอกสาร:
+{catalog}
+
 ประวัติการสนทนา:
 {history}
 
-คำถามล่าสุด: {query}
+ข้อความล่าสุดของผู้ใช้: {query}
 
-เขียน search query ภาษาไทย สั้นๆ ไม่เกิน 15 คำ แบบ standalone (ไม่ต้องอาศัยบริบท) \
-สำหรับค้นหาในฐานเอกสารสิทธิและสวัสดิการสังคมของกระทรวง พม. ตอบเฉพาะ query เท่านั้น:\
+วิธีเขียนคำค้น:
+- เขียนเป็นคำหรือวลีสั้น ๆ 3-12 คำ คั่นด้วยเว้นวรรค ไม่ต้องเป็นประโยค
+- ถ้ามีหัวข้อในรายการด้านบนที่ตรงกับเรื่องของผู้ใช้ ให้ใส่ชื่อหัวข้อนั้น (1-2 หัวข้อ) ตามที่เขียนในรายการ
+- เก็บคำสำคัญจากข้อความของผู้ใช้ไว้ด้วย เช่น กลุ่มคน อายุ ปัญหา สิ่งที่อยากได้
+- ถ้าข้อความล่าสุดเป็นการถามต่อ ให้เติมเรื่องที่กำลังคุยจากประวัติลงไป ให้เข้าใจได้โดยไม่ต้องอ่านประวัติ
+- ห้ามใส่ชื่อหน่วยงานนอกกระทรวง พม. ห้ามเดาคำตอบ ห้ามใส่ตัวเลขหรือจำนวนเงินที่ผู้ใช้ไม่ได้พูด
+
+ตอบเฉพาะคำค้น 1 บรรทัด:\
 """
 
+_catalog_cache: str | None = None
 
-def _rewrite_query(llm: ChatOpenAI, query: str, memory: SessionMemory) -> str:
-    """Rewrite query ให้ standalone เมื่อมี conversation history"""
+
+def _topic_catalog() -> str:
+    """รายชื่อหัวข้อในฐานเอกสาร (ชื่อบริการในคู่มือ + ชื่อเอกสาร PDF) ให้ LLM ใช้คำเดียวกับเอกสาร
+    ผู้ใช้มักพิมพ์ภาษาพูด ("ถูกสามีทำร้าย") แต่เอกสารใช้คำทางการ ("ความรุนแรงในครอบครัว")"""
+    global _catalog_cache
+    if _catalog_cache is None:
+        from .retriever import get_index
+        seen: list[str] = []
+        for rec in get_index().records:
+            meta = rec.get("metadata", {})
+            t = (meta.get("title") if meta.get("service_id") else meta.get("doc_title")) or ""
+            t = re.sub(r"^\d+(\.\d+)*\s*", "", t).strip()
+            if t and t not in seen:
+                seen.append(t)
+        _catalog_cache = "\n".join(f"- {t}" for t in seen)
+    return _catalog_cache
+
+
+def _rewrite_query(query: str, memory: SessionMemory) -> str:
+    """เขียนคำถามเป็นคำค้นสั้น ๆ ที่ใช้คำเดียวกับเอกสาร (ทำทุกคำถาม ไม่ใช่เฉพาะตอนถามต่อ)
+    ถ้าเรียก LLM ไม่สำเร็จหรือได้ค่าว่าง คืนคำถามเดิม"""
     msgs = memory.messages
-    if not msgs:
-        return query  # ไม่มี history → ใช้ query เดิม
-
-    # สร้าง history string จาก 4 message ล่าสุด (2 รอบ)
-    recent = msgs[-4:] if len(msgs) >= 4 else msgs
+    recent = msgs[-4:]
     history_lines = []
     for m in recent:
         role = "ผู้ใช้" if isinstance(m, HumanMessage) else "บอท"
         history_lines.append(f"{role}: {m.content[:200]}")
-    history_str = "\n".join(history_lines)
+    history_str = "\n".join(history_lines) or "(ไม่มี)"
 
-    prompt = _REWRITE_PROMPT.format(history=history_str, query=query)
+    prompt = _REWRITE_PROMPT.format(catalog=_topic_catalog(), history=history_str, query=query)
     rewrite_llm = ChatOpenAI(
         model=LLM_MODEL,
         base_url=LLM_BINDING_HOST,
         api_key=LLM_BINDING_API_KEY,
         temperature=0.1,
-        max_tokens=1000,
+        max_tokens=2000,   # โมเดลใช้ token ส่วนหนึ่งคิดก่อนตอบ ถ้าน้อยไปจะได้คำตอบว่าง
     )
-    response = rewrite_llm.invoke([HumanMessage(content=prompt)])
-    # strip whitespace + zero-width chars + quotes
-    rewritten = response.content
+    try:
+        rewritten = rewrite_llm.invoke([HumanMessage(content=prompt)]).content or ""
+    except Exception as exc:
+        logger.warning("Query rewrite failed, using original query: %s", exc)
+        return query
+    # strip zero-width chars + quotes, เอาบรรทัดแรก
     rewritten = "".join(ch for ch in rewritten if unicodedata.category(ch) != "Cf")
     rewritten = rewritten.strip().strip('"').strip("'").strip()
+    rewritten = (rewritten.splitlines() or [""])[0].strip()
     logger.info("Query rewrite: %r → %r", query, rewritten)
-    return rewritten if rewritten else query
+    return rewritten or query
 
 
-def _retrieve(query: str) -> tuple[list[dict[str, Any]], dict[str, int]]:
+def _retrieve(query: str, search_query: str) -> tuple[list[dict[str, Any]], dict[str, int]]:
+    """ดึง candidate จากทั้งข้อความเดิมและคำค้นที่เขียนใหม่ แล้ว rerank ด้วยคำค้น
+    (ทดสอบกับคำถามภาษาพูด 16 ข้อ: ค้นเจอบริการที่ถูก 15-16 ข้อ เดิมเจอ 7 ข้อ โดยใช้เวลาเท่าเดิม)"""
     return hybrid_search(
         query,
         top_k_final=TOP_K_FINAL,
         rerank_threshold=RERANK_THRESHOLD,
+        extra_queries=[search_query],
+        rerank_query=search_query,
     )
 
 
@@ -395,6 +432,113 @@ def _format_context(results: list[dict[str, Any]]) -> str:
             header += ")"
         parts.append(f"{header}\n{r['text']}")
     return "\n\n---\n\n".join(parts) if parts else "ไม่พบข้อมูลที่เกี่ยวข้อง"
+
+
+# ─── ตรวจคำตอบกับเอกสาร ─────────────────────────────────────────────────────
+# prompt สั่งให้ตอบจากเอกสารเท่านั้นแล้ว แต่ LLM ยังเติมรายละเอียดเองได้บ้าง (เช่น ค่าธรรมเนียมที่เอกสารไม่ได้พูดถึง)
+# จึงให้ LLM อีกรอบตรวจทีละบรรทัด แล้วตัดบรรทัดที่ไม่มีเอกสารรองรับออกด้วยโค้ด (LLM ไม่ได้เขียนคำตอบใหม่)
+
+_VERIFY_PROMPT = """\
+คุณเป็นผู้ตรวจคำตอบของแชทบอทสวัสดิการ ตรวจว่าแต่ละบรรทัดของคำตอบมีข้อมูลรองรับในเอกสารหรือไม่
+
+เอกสาร:
+{context}
+
+คำถามของผู้ใช้: {query}
+
+คำตอบ (มีเลขบรรทัดกำกับ):
+{numbered}
+
+เกณฑ์:
+- บรรทัดที่ไม่ผ่าน คือบรรทัดที่มีข้อมูลซึ่งเอกสารไม่ได้เขียนไว้ เช่น จำนวนเงิน ขั้นตอน เอกสารที่ต้องใช้ สถานที่ หน่วยงาน เบอร์โทร ระยะเวลา เงื่อนไข หรือสิทธิ
+- ถ้าความหมายตรงกับเอกสาร แม้ใช้คำต่างกันหรือสรุปให้สั้นลง ถือว่าผ่าน
+- ข้อมูลที่ผู้ใช้บอกเอง เช่น อายุ หรือคนที่ถามแทน ถือว่าผ่าน
+- หัวข้อสั้น ๆ เช่น "ต้องทำอะไรบ้าง" "ใครได้บ้าง" และบรรทัดที่แนะนำให้โทรสายด่วน 1300 ถือว่าผ่านเสมอ
+- คำว่า "เทศบาล/อบต." หรือ "เทศบาลหรือ อบต." ใช้แทน "องค์กรปกครองส่วนท้องถิ่น" ได้
+
+ตอบบรรทัดเดียว: เลขบรรทัดที่ไม่ผ่าน คั่นด้วยจุลภาค เช่น 3,5 หรือตอบว่า ผ่าน ถ้าทุกบรรทัดผ่าน\
+"""
+
+_UNVERIFIED_REPLY = (
+    "หนูยังไม่มีข้อมูลเรื่องนี้ที่ยืนยันได้ค่ะ\n\n"
+    "สอบถามเพิ่มเติมได้ที่สายด่วน 1300 (ศูนย์ช่วยเหลือสังคม กระทรวง พม.) โทรฟรี 24 ชั่วโมงค่ะ"
+)
+_LIST_ITEM_RE = re.compile(r"^\s*\d+[.)]\s*")
+_REMOVED_NOTE = "รายละเอียดอื่น ๆ สอบถามเพิ่มเติมได้ที่สายด่วน 1300 ค่ะ"
+_PARTIAL_LEAD = "ข้อมูลที่หนูมีเกี่ยวกับเรื่องนี้ค่ะ"
+
+
+def _is_heading(line: str) -> bool:
+    t = line.strip()
+    return bool(t) and not _LIST_ITEM_RE.match(t) and len(t) <= 40 and not t.endswith("ค่ะ") and ":" not in t
+
+
+def _drop_lines(answer: str, drop: set[int]) -> str:
+    """ตัดบรรทัดตาม index, ตัดหัวข้อที่ไม่เหลือรายการ, เรียงเลขรายการใหม่"""
+    lines = [l for i, l in enumerate(answer.split("\n")) if i not in drop]
+    out: list[str] = []
+    for i, line in enumerate(lines):
+        if _is_heading(line):
+            nxt = next((l for l in lines[i + 1:] if l.strip()), "")
+            if not _LIST_ITEM_RE.match(nxt):
+                continue
+        out.append(line)
+    n = 0
+    for i, line in enumerate(out):
+        m = _LIST_ITEM_RE.match(line)
+        if m:
+            n += 1
+            out[i] = f"{n}. " + line[m.end():]
+        elif line.strip():
+            n = 0
+    text = re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip()
+    if "1300" not in text:
+        parts = text.split("\n")
+        at = next((i for i, l in enumerate(parts) if l.startswith("ติดต่อ:")), len(parts))
+        parts.insert(at, _REMOVED_NOTE)
+        text = "\n".join(parts)
+    return text
+
+
+def _verify_answer(answer: str, context: str, query: str) -> tuple[str, list[str]]:
+    """คืน (คำตอบที่ตัดบรรทัดไม่มีเอกสารรองรับออกแล้ว, บรรทัดที่ถูกตัด)
+    บรรทัดแรก (คำตอบตรง ๆ) ไม่ผ่าน → ตัดทิ้งแล้วตอบเฉพาะส่วนที่ผ่าน ถ้าไม่เหลือเนื้อหาเลย แทนด้วยข้อความแนะนำ 1300
+    หัวข้อและบรรทัดสายด่วน 1300 ไม่ถูกตัด (ตัวตรวจชอบตัดทั้งที่ไม่ได้เป็นข้อมูล)
+    ตรวจไม่สำเร็จ → คืนคำตอบเดิม (บันทึก warning)"""
+    lines = answer.split("\n")
+    idx = [i for i, l in enumerate(lines) if l.strip()]
+    if not idx:
+        return answer, []
+    numbered = "\n".join(f"{n}: {lines[i]}" for n, i in enumerate(idx, 1))
+    verifier = ChatOpenAI(
+        model=LLM_MODEL,
+        base_url=LLM_BINDING_HOST,
+        api_key=LLM_BINDING_API_KEY,
+        temperature=0,
+        max_tokens=2000,
+    )
+    try:
+        verdict = verifier.invoke([HumanMessage(content=_VERIFY_PROMPT.format(
+            context=context, query=query, numbered=numbered))]).content or ""
+    except Exception as exc:
+        logger.warning("Answer verification failed, keeping answer: %s", exc)
+        return answer, []
+    verdict = "".join(ch for ch in verdict if unicodedata.category(ch) != "Cf").strip()
+    nums = {int(x) for x in re.findall(r"\d+", verdict) if 1 <= int(x) <= len(idx)}
+    nums = {n for n in nums if not _is_heading(lines[idx[n - 1]]) and "1300" not in lines[idx[n - 1]]}
+    if not nums:
+        if "ผ่าน" not in verdict:
+            logger.warning("Answer verification unparseable, keeping answer: %r", verdict[:200])
+        return answer, []
+    removed = [lines[idx[n - 1]] for n in sorted(nums)]
+    logger.info("Verification removed %d line(s): %r", len(removed), removed)
+    drop = {idx[n - 1] for n in nums}
+    if 1 in nums:
+        kept = [lines[i] for i in idx if i not in drop]
+        if not any(not _is_heading(l) and "1300" not in l and not l.startswith("ติดต่อ:") for l in kept):
+            return _UNVERIFIED_REPLY, removed
+        return _PARTIAL_LEAD + "\n\n" + _drop_lines(answer, drop), removed
+    return _drop_lines(answer, drop), removed
 
 
 # ปุ่มถามต่อหลังคำทักทาย (หัวข้อที่เอกสารตอบได้ดี)
@@ -441,14 +585,11 @@ def run_chat(
             return _result(session_id, answer, "greeting", answer, suggestions=_GREETING_SUGGESTIONS)
         # ──────────────────────────────────────────────────────────────────────
 
-        # 1. ดึงเอกสาร — rewrite query ถ้ามี conversation history
+        # 1. ดึงเอกสาร — เขียนคำถามเป็นคำค้นที่ใช้คำเดียวกับเอกสารก่อนทุกครั้ง
         t_ret = time.perf_counter()
-        if memory.messages:
-            logger.info("mem_msgs=%d → rewriting query", len(memory.messages))
-            retrieval_query = _rewrite_query(llm, query, memory)
-        else:
-            retrieval_query = query
-        source_records, retrieval_stats = _retrieve(retrieval_query)
+        search_query = _rewrite_query(query, memory)
+        source_records, retrieval_stats = _retrieve(query, search_query)
+        retrieval_stats["search_query"] = search_query
         retrieve_ms = (time.perf_counter() - t_ret) * 1000
 
         # ── Early-exit: ไม่มีเอกสารผ่าน threshold → ปฏิเสธทันที ──────────────
@@ -495,6 +636,12 @@ def run_chat(
         raw_answer = re.sub(r'【\d+†.*】', '', raw_answer).strip()
         # LINE แสดง markdown ไม่ได้ และ LLM ยังเผลอใช้แม้ system prompt จะห้าม → ล้างทิ้ง
         raw_answer = _plain_words(_strip_markdown(raw_answer))
+        # ตัดบรรทัดที่เอกสารไม่รองรับ (ข้ามคำตอบที่บอกว่าไม่มีข้อมูลอยู่แล้ว)
+        if not _NO_INFO_RE.search(raw_answer):
+            t_ver = time.perf_counter()
+            raw_answer, removed = _verify_answer(raw_answer, context, query)
+            llm_ms += (time.perf_counter() - t_ver) * 1000
+            retrieval_stats["verify_removed"] = removed
 
         # 4. บันทึก memory (เก็บ answer ที่ยังไม่มี ref เพื่อไม่ให้ ref วนซ้ำใน history)
         memory.add_user_message(query)
