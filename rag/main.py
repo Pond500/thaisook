@@ -30,7 +30,8 @@ from .line_bot import router as line_router
 from .memory import session_store
 from .retriever import get_index, hybrid_search, _get_embed_model, _get_reranker
 from .config import (
-    TOP_K_DENSE, TOP_K_SPARSE, TOP_K_RRF, TOP_K_FINAL, RERANK_THRESHOLD, DATA_DIR
+    TOP_K_DENSE, TOP_K_SPARSE, TOP_K_RRF, TOP_K_FINAL, RERANK_THRESHOLD, DATA_DIR,
+    PUBLIC_BASE_URL,
 )
 from .logger import new_request_id, log_search, log_error
 
@@ -197,7 +198,9 @@ def chat(req: ChatRequest, request: Request) -> ChatResponse:
             session_store=session_store,
             session_id=req.session_id,
             query=req.query,
-            public_base_url=f"{str(request.base_url).rstrip('/')}/doc",
+            # ใช้ PUBLIC_BASE_URL เหมือน LINE: request.base_url ไม่รู้ prefix ของ reverse proxy
+            # (เช่น /thaisook บน Tailscale Funnel) ลิงก์ที่ได้จะไปตกที่ service อื่น
+            public_base_url=f"{PUBLIC_BASE_URL}/doc",
         )
     except Exception as e:
         logger.exception(f"❌ /chat error: {e}")
