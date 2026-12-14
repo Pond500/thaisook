@@ -65,12 +65,21 @@ def _now_iso() -> str:
     return datetime.now(_TZ_BKK).isoformat()
 
 
+_secured = False
+
+
 def _append(record: dict[str, Any]) -> None:
-    """Thread-safe append 1 line to JSONL"""
+    """Thread-safe append 1 line to JSONL
+    ไฟล์มีคำถามของผู้ใช้ จึงให้เจ้าของอ่านได้คนเดียว (600) ทั้งไฟล์ใหม่และไฟล์เดิมที่เคยสร้างเป็น 644"""
+    global _secured
     _ensure_dir()
     line = json.dumps(record, ensure_ascii=False)
     with _lock:
-        with open(_LOG_FILE, "a", encoding="utf-8") as f:
+        fd = os.open(_LOG_FILE, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+        if not _secured:
+            os.fchmod(fd, 0o600)
+            _secured = True
+        with os.fdopen(fd, "a", encoding="utf-8") as f:
             f.write(line + "\n")
 
 

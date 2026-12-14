@@ -16,6 +16,7 @@ Logic:
   8. Export — บันทึก chunks.jsonl
 """
 
+import os
 import re
 import json
 import time
@@ -30,7 +31,7 @@ from tqdm import tqdm
 OUTPUT_ROOT  = Path(__file__).parent / "output"
 CHUNKS_FILE  = Path(__file__).parent / "chunks.jsonl"
 
-OPENROUTER_API_KEY = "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"
+OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY", "")  # ห้ามใส่ key ในโค้ด: export ก่อนรัน
 MODEL              = "google/gemini-2.5-pro-preview-03-25"
 API_URL            = "https://openrouter.ai/api/v1/chat/completions"
 

@@ -34,7 +34,7 @@ curl -s -X POST localhost:10232/chat -H 'Content-Type: application/json' \
   -d '{"session_id":"t1","query":"เบี้ยยังชีพผู้สูงอายุได้เท่าไหร่"}'
 ```
 
-Other endpoints: `POST /search` (retrieval only, no LLM), `GET/DELETE /sessions/{id}`, `GET /health`, `GET /doc/{short_id}` (redirect to PDF), static `/files/*` → `data/`. Swagger at `/docs`.
+Other endpoints: `POST /search` (retrieval only, no LLM), `GET/DELETE /sessions/{id}`, `GET /health`, `GET /doc/{short_id}` (redirect to PDF), static `/files/*` → `data/`. `/chat`, `/search` and `/sessions` require an `X-API-Key` header matching one of `API_KEYS` in `rag/.env` (503 when unset). Swagger (`/docs`, `/openapi.json`) is off unless `ENABLE_API_DOCS=true`. Never hardcode keys or tokens in code: read them from the environment.
 
 ## Ingestion pipelines
 

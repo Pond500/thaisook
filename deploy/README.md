@@ -45,6 +45,8 @@ SentenceTransformer('BAAI/bge-m3'); CrossEncoder('BAAI/bge-reranker-v2-m3'); pri
 | `LLM_BINDING_API_KEY` | key ของ LLM endpoint |
 | `LINE_CHANNEL_SECRET`, `LINE_CHANNEL_ACCESS_TOKEN` | จาก LINE Developers Console |
 | `PUBLIC_BASE_URL` | URL สาธารณะของเครื่องนี้ (https ไม่มี `/` ท้าย) ใช้สร้างลิงก์เอกสารในการ์ด LINE |
+| `API_KEYS` | key ที่แอปส่งใน header `X-API-Key` เมื่อเรียก `/chat`, `/search`, `/sessions` สร้างด้วย `python3 -c "import secrets; print(secrets.token_urlsafe(32))"` ถ้าว่าง endpoint เหล่านี้ตอบ 503 |
+| `ENABLE_API_DOCS` | `true` เพื่อเปิด `/docs` ค่าเริ่มต้นปิด เพราะ API เปิดสู่อินเทอร์เน็ต |
 
 ```bash
 chmod 600 rag/.env

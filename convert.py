@@ -19,7 +19,7 @@ import httpx
 from tqdm import tqdm
 
 # ─── CONFIG ────────────────────────────────────────────────────────────────────
-OPENROUTER_API_KEY = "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"
+OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY", "")  # ห้ามใส่ key ในโค้ด: export ก่อนรัน
 MODEL              = "google/gemini-2.5-pro-preview-03-25"
 API_URL            = "https://openrouter.ai/api/v1/chat/completions"
 
