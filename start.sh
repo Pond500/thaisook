@@ -15,7 +15,7 @@ RAG_PID="$PID_DIR/rag.pid"
 NGROK_PID="$PID_DIR/ngrok.pid"
 NGROK_DOMAIN="mutual-horribly-dinosaur.ngrok-free.app"
 NGROK_URL="https://$NGROK_DOMAIN"
-NGROK_AUTHTOKEN="2wi7ftb7aMuPcGrZeuY7IghpDDk_6uyQzP154LsjqjLKPcBeg"
+NGROK_AUTHTOKEN="${NGROK_AUTHTOKEN:-}"   # ห้ามใส่ token ในไฟล์นี้: export NGROK_AUTHTOKEN ก่อนรัน
 
 # ── สี ───────────────────────────────────────────────────────
 GREEN='\033[0;32m'; YELLOW='\033[1;33m'; RED='\033[0;31m'; NC='\033[0m'
@@ -66,7 +66,10 @@ start_rag() {
 # ── เริ่ม ngrok ───────────────────────────────────────────────
 start_ngrok() {
     info "ตั้งค่า ngrok authtoken..."
-    ngrok config add-authtoken "$NGROK_AUTHTOKEN" >/dev/null 2>&1 || true
+    # ไม่มี NGROK_AUTHTOKEN ใน environment → ใช้ token ที่ ngrok ตั้งไว้แล้วในเครื่อง
+    if [[ -n "$NGROK_AUTHTOKEN" ]]; then
+        ngrok config add-authtoken "$NGROK_AUTHTOKEN" >/dev/null 2>&1 || true
+    fi
 
     info "กำลังเริ่ม ngrok tunnel → $NGROK_URL ..."
     nohup ngrok http "$PORT" --url="$NGROK_DOMAIN" --log=stdout \

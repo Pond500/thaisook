@@ -50,3 +50,10 @@ LINE_CHANNEL_ACCESS_TOKEN: str = _get("LINE_CHANNEL_ACCESS_TOKEN", "")
 # URL สาธารณะของ API (https) — ใช้สร้างลิงก์เอกสารในการ์ด LINE เพราะ webhook ผ่าน tunnel
 # ทำให้ request.base_url เป็น http:// ซึ่ง LINE เปิดไม่ได้บางเครื่อง
 PUBLIC_BASE_URL: str           = _get("PUBLIC_BASE_URL", "http://localhost:10232").rstrip("/")
+
+# ─── API access ──────────────────────────────────────────────────────────────
+# key สำหรับ /chat, /search, /sessions (ส่งใน header X-API-Key) คั่นหลาย key ด้วย ,
+# ไม่ตั้ง = endpoint เหล่านี้ตอบ 503 (ไม่เปิดให้เรียกโดยไม่มี key)
+API_KEYS: list[str] = [k.strip() for k in _get("API_KEYS", "").split(",") if k.strip()]
+# เปิด /docs, /redoc, /openapi.json (ปิดไว้เป็นค่าเริ่มต้น เพราะ API เปิดสู่อินเทอร์เน็ต)
+ENABLE_API_DOCS: bool = _get("ENABLE_API_DOCS", "false").strip().lower() in ("1", "true", "yes")

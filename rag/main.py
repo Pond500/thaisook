@@ -8,10 +8,14 @@ Endpoints:
   DELETE /sessions/{session_id} — ล้าง memory ของ session
   GET  /health                  — health check + stats
   POST /line/webhook            — LINE Messaging API webhook (ดู line_bot.py)
+
+/chat, /search, /sessions ต้องส่ง header X-API-Key (ตั้ง API_KEYS ใน rag/.env)
+/docs, /redoc, /openapi.json ปิดไว้ เว้นแต่ตั้ง ENABLE_API_DOCS=true
 """
 from __future__ import annotations
 
 import hashlib
+import hmac
 import logging
 import time
 from contextlib import asynccontextmanager
@@ -19,9 +23,10 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-from fastapi import FastAPI, HTTPException, Request, status
+from fastapi import Depends, FastAPI, HTTPException, Request, Security, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
+from fastapi.security import APIKeyHeader
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -31,7 +36,7 @@ from .memory import session_store
 from .retriever import get_index, hybrid_search, _get_embed_model, _get_reranker
 from .config import (
     TOP_K_DENSE, TOP_K_SPARSE, TOP_K_RRF, TOP_K_FINAL, RERANK_THRESHOLD, DATA_DIR,
-    PUBLIC_BASE_URL,
+    PUBLIC_BASE_URL, API_KEYS, ENABLE_API_DOCS,
 )
 from .logger import new_request_id, log_search, log_error
 
@@ -80,6 +85,10 @@ async def lifespan(app: FastAPI):
     # Build short-link registry
     _doc_registry = _build_doc_registry(Path(DATA_DIR))
     logger.info(f"✅ Doc registry: {len(_doc_registry)} source files indexed")
+    if API_KEYS:
+        logger.info(f"🔑 API key: {len(API_KEYS)} key(s) — /chat /search /sessions ต้องส่ง X-API-Key")
+    else:
+        logger.error("🔒 ไม่ได้ตั้ง API_KEYS — /chat /search /sessions จะตอบ 503 จนกว่าจะตั้งใน rag/.env")
     yield
     logger.info("👋 ThaiSook RAG API shutdown")
 
@@ -91,7 +100,34 @@ app = FastAPI(
     description="Hybrid RAG (BGE-M3 + BM25 + RRF + BGE-Reranker) สำหรับสิทธิประโยชน์ผู้สูงอายุ",
     version="1.0.0",
     lifespan=lifespan,
+    # API เปิดสู่อินเทอร์เน็ตผ่าน Tailscale Funnel: ปิดหน้าเอกสาร API ไว้ เว้นแต่ตั้ง ENABLE_API_DOCS=true
+    docs_url="/docs" if ENABLE_API_DOCS else None,
+    redoc_url="/redoc" if ENABLE_API_DOCS else None,
+    openapi_url="/openapi.json" if ENABLE_API_DOCS else None,
 )
+
+# ─── API key ─────────────────────────────────────────────────────────────────
+# /chat, /search, /sessions ต้องมี key; /health, /doc, /files และ /line/webhook (ตรวจ signature ของ LINE เอง) ไม่ต้อง
+
+_api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
+
+
+def require_api_key(api_key: str | None = Security(_api_key_header)) -> None:
+    if not API_KEYS:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="API ยังไม่ได้ตั้งค่า key",
+        )
+    # เทียบทุก key ด้วย compare_digest เพื่อไม่ให้เวลาตอบบอกใบ้ว่า key ถูกไปกี่ตัวอักษร
+    supplied = (api_key or "").encode()
+    if not any(hmac.compare_digest(supplied, k.encode()) for k in API_KEYS):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="ต้องส่ง X-API-Key ที่ถูกต้อง",
+        )
+
+
+_auth = [Depends(require_api_key)]
 
 app.add_middleware(
     CORSMiddleware,
@@ -181,6 +217,7 @@ class HealthResponse(BaseModel):
 @app.post(
     "/chat",
     response_model=ChatResponse,
+    dependencies=_auth,
     summary="RAG Chat (multi-turn)",
     description="""
 ส่ง `session_id` และ `query` เพื่อสนทนากับระบบ RAG
@@ -225,6 +262,7 @@ def chat(req: ChatRequest, request: Request) -> ChatResponse:
 @app.post(
     "/search",
     response_model=SearchResponse,
+    dependencies=_auth,
     summary="Hybrid Search (ไม่ผ่าน LLM)",
     description="ค้นหาด้วย hybrid retrieval + reranker แต่ไม่ส่งต่อ LLM — ใช้สำหรับ debug หรือ inspection",
     tags=["Search"],
@@ -306,6 +344,7 @@ async def get_doc(short_id: str) -> RedirectResponse:
 @app.get(
     "/sessions/{session_id}",
     response_model=SessionHistoryResponse,
+    dependencies=_auth,
     summary="ดู Chat History",
     tags=["Sessions"],
 )
@@ -322,6 +361,7 @@ async def get_session(session_id: str) -> SessionHistoryResponse:
 
 @app.delete(
     "/sessions/{session_id}",
+    dependencies=_auth,
     summary="ล้าง Memory ของ Session",
     tags=["Sessions"],
 )

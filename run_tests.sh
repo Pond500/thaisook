@@ -5,6 +5,11 @@
 set -euo pipefail
 
 BASE="${BASE:-http://localhost:10232}"   # override: BASE=http://localhost:10233 ./run_tests.sh
+# /chat ต้องมี X-API-Key: ใช้ $API_KEY ถ้าตั้งไว้ ไม่งั้นอ่าน key แรกจาก rag/.env (ไม่พิมพ์ค่าออกมา)
+if [[ -z "${API_KEY:-}" && -f "$(dirname "$0")/rag/.env" ]]; then
+  API_KEY=$(grep -E '^API_KEYS=' "$(dirname "$0")/rag/.env" | tail -1 | cut -d= -f2- | cut -d, -f1 | tr -d '[:space:]"' || true)
+fi
+API_KEY="${API_KEY:-}"
 OUT_DIR="/tmp/thaisook_tests"
 mkdir -p "$OUT_DIR"
 
@@ -35,6 +40,7 @@ chat() {
   http_code=$(curl -s -o "$out" -w "%{http_code}" --max-time 120 \
     -X POST "$BASE/chat" \
     -H "Content-Type: application/json" \
+    -H "X-API-Key: $API_KEY" \
     -d "$payload" 2>/dev/null)
 
   # ตรวจสอบ JSON parse ได้
@@ -142,6 +148,7 @@ if ! curl -sf --max-time 5 "$BASE/health" > /dev/null; then
   exit 1
 fi
 info "Server พร้อม → $BASE"
+[[ -n "$API_KEY" ]] || warn "ไม่พบ API key (ตั้ง API_KEY หรือ API_KEYS ใน rag/.env) — /chat จะตอบ 401/503"
 
 # ══════════════════════════════════════════════════════════════
 # หมวด A — เบี้ยยังชีพ

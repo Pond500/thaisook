@@ -524,10 +524,13 @@ def _verify_answer(answer: str, context: str, query: str) -> tuple[str, list[str
         logger.warning("Answer verification failed, keeping answer: %s", exc)
         return answer, []
     verdict = "".join(ch for ch in verdict if unicodedata.category(ch) != "Cf").strip()
-    nums = {int(x) for x in re.findall(r"\d+", verdict) if 1 <= int(x) <= len(idx)}
-    nums = {n for n in nums if not _is_heading(lines[idx[n - 1]]) and "1300" not in lines[idx[n - 1]]}
+    flagged = {int(x) for x in re.findall(r"\d+", verdict) if 1 <= int(x) <= len(idx)}
+    nums = {n for n in flagged if not _is_heading(lines[idx[n - 1]]) and "1300" not in lines[idx[n - 1]]}
     if not nums:
-        if "ผ่าน" not in verdict:
+        if flagged:
+            # ตัวตรวจชี้เฉพาะหัวข้อหรือบรรทัด 1300 ซึ่งไม่ใช่ข้อมูล จึงไม่ตัด
+            logger.info("Verification flagged only headings/1300 lines %s, keeping answer", sorted(flagged))
+        elif "ผ่าน" not in verdict:
             logger.warning("Answer verification unparseable, keeping answer: %r", verdict[:200])
         return answer, []
     removed = [lines[idx[n - 1]] for n in sorted(nums)]
