@@ -26,6 +26,9 @@ LLM_MAX_TOKENS: int     = int(_get("LLM_MAX_TOKENS",    "2048"))
 
 # ─── Retrieval ───────────────────────────────────────────────────────────────
 VECTORS_FILE: Path      = Path(__file__).parent / _get("VECTORS_FILE", "../vectors.jsonl")
+# รายชื่อ source_file ที่ไม่ใส่ใน index ตอนโหลด (บรรทัดละไฟล์, # = comment) ใช้กับเอกสารเก่า
+# ที่ตัวเลขขัดกับระเบียบฉบับใหม่ ไม่ต้อง embed ใหม่ และย้อนกลับได้โดยลบบรรทัดแล้ว restart
+EXCLUDED_SOURCES_FILE: Path = Path(__file__).parent / _get("EXCLUDED_SOURCES_FILE", "excluded_sources.txt")
 TOP_K_DENSE: int        = int(_get("TOP_K_DENSE",  "20"))
 TOP_K_SPARSE: int       = int(_get("TOP_K_SPARSE", "20"))
 TOP_K_RRF: int          = int(_get("TOP_K_RRF",    "10"))

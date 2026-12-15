@@ -21,6 +21,7 @@ from sentence_transformers import SentenceTransformer, CrossEncoder
 
 from .config import (
     VECTORS_FILE,
+    EXCLUDED_SOURCES_FILE,
     EMBED_MODEL,
     RERANKER_MODEL,
     TOP_K_DENSE,
@@ -59,6 +60,24 @@ def _tokenize(text: str) -> list[str]:
 
 # ─── Index ───────────────────────────────────────────────────────────────────
 
+def _drop_excluded_sources(records: list[dict], path: Path) -> list[dict]:
+    """ตัด chunk ของไฟล์ที่ระบุใน path ออก (เทียบ metadata.source_file ตรงตัว)"""
+    if not path.is_file():
+        return records
+    excluded = {
+        s for s in (l.strip() for l in path.read_text(encoding="utf-8").splitlines())
+        if s and not s.startswith("#")
+    }
+    if not excluded:
+        return records
+    kept = [r for r in records if r.get("metadata", {}).get("source_file") not in excluded]
+    found = {r.get("metadata", {}).get("source_file") for r in records} & excluded
+    for missing in sorted(excluded - found):
+        logger.warning(f"⚠️ {path.name}: ไม่พบไฟล์นี้ใน index (สะกดผิด?) — {missing}")
+    logger.info(f"🚫 ข้ามเอกสาร {len(found)} ไฟล์ ({len(records) - len(kept)} chunks) ตาม {path.name}")
+    return kept
+
+
 class InMemoryIndex:
     """เก็บ vectors และ metadata ใน RAM"""
 
@@ -81,6 +100,7 @@ class InMemoryIndex:
                 if line:
                     records.append(json.loads(line))
 
+        records = _drop_excluded_sources(records, EXCLUDED_SOURCES_FILE)
         self.records = records
         # dense matrix
         self.dense_matrix = np.array(

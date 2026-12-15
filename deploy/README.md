@@ -59,7 +59,7 @@ sudo cp deploy/thaisook.service /etc/systemd/system/thaisook.service
 sudo systemctl daemon-reload
 sudo systemctl enable --now thaisook
 journalctl -u thaisook -f          # รอจนเห็น "Doc registry: ... source files indexed"
-curl -s localhost:10232/health     # {"status":"ok","index_size":380,...}
+curl -s localhost:10232/health     # {"status":"ok","index_size":327,...} (380 chunks ลบไฟล์ใน rag/excluded_sources.txt)
 ```
 
 `start.sh` / `stop.sh` เป็นของเครื่องเก่า (nohup + ngrok) บนเครื่องใหม่ไม่ต้องใช้
